@@ -18,7 +18,7 @@ export function finish(suite) {
   console.log(`\n${suite}: ${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 }
-export const stripAnsi = (s) => s.replace(/\x1b\[[0-9;?]*[ -\/]*[@-~]/g, '').replace(/\x1b\][^\x07]*\x07/g, '').replace(/\r/g, '');
+export const stripAnsi = (s) => s.replace(/\x1b\[[0-9;?]*[ -\/]*[@-~]/g, '').replace(/\x1b\][^\x07]*\x07/g, '').replace(/\x1b[=>]/g, '').replace(/\r/g, '');   // ESC = and ESC > are the keypad modes a pager (less) switches on and off
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Raw HTTP so tests can forge Host/Origin/cookie freely. */

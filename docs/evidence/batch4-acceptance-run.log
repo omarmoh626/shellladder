@@ -1,0 +1,1440 @@
+ShellLadder acceptance run, 2026-12-11T07:07:11Z
+host: Linux 6.18.44-fc-v1523, docker 29.9.3, compose 5.7.1, project=shellladder-test port=18470
+
+== 0. clean build and start
+  PASS  stack becomes ready (app healthy, lab healthy)
+
+== 1. isolation and configuration (docker inspect, outcome based)
+  PASS  shellladder-test-app-1 is not privileged
+  PASS  shellladder-test-app-1 does not use host networking
+  PASS  shellladder-test-app-1 has no Docker socket mounted
+  PASS  shellladder-test-app-1 drops all capabilities first
+  PASS  shellladder-test-app-1 adds no dangerous capability
+  PASS  shellladder-test-lab-1 is not privileged
+  PASS  shellladder-test-lab-1 does not use host networking
+  PASS  shellladder-test-lab-1 has no Docker socket mounted
+  PASS  shellladder-test-lab-1 drops all capabilities first
+  PASS  shellladder-test-lab-1 adds no dangerous capability
+  PASS  lab has no bind mounts of host folders
+  PASS  app has only the read-only test mount (test overlay) and no other host folder
+  PASS  shipped compose file declares no bind mounts, no privileged, no host network, no socket
+  PASS  lab is only on the internal network
+  PASS  that network is internal (no route out)
+  PASS  lab publishes no ports
+  PASS  app port is published on 127.0.0.1 only
+  PASS  app is NOT reachable on the machine's non-loopback address 192.0.2.2
+  PASS  lab has no internet route (TCP)
+  PASS  lab has no DNS to the outside
+  PASS  lab pids limit 1024
+  PASS  lab memory limit 1 GiB
+  PASS  lab cpu limit 2
+  PASS  app runs as 11900 with a read-only root fs and no-new-privileges
+  PASS  lab does NOT set no-new-privileges (setuid levels need it)
+  PASS  lab root fs is not mounted nosuid
+  PASS  lab NoNewPrivs is 0
+  PASS  setuid helper lives on the image filesystem with mode 4750 rung01:rung00
+  PASS  app container has no docker binary or socket
+  PASS  app container cannot see lab credentials
+  PASS  master key exists only in the app volume, mode 600, owned 11900
+  PASS  control dir is root:11900 750, socket 660, token 640
+  PASS  lab agent and level sources are root-only
+  PASS  learner UIDs are 11000+N and nobody shares 11900
+  PASS  another learner UID cannot read rung00's password file (mode 0400, owner rung00)
+  PASS  another learner UID cannot enter rung00's home (mode 0750)
+  PASS  learner UID cannot read the lab agent token, socket dir or state dir
+  PASS  lab image carries man pages and the teaching tools
+
+== 2. web layer, level 0, terminal, reset and health (real PTY over WebSocket)
+== t01_web_security 
+Host header (DNS rebinding)
+  PASS  GET / with Host "evil.example" is refused
+  PASS  GET / with Host "evil.example:8470" is refused
+  PASS  GET / with Host "localhost" is refused
+  PASS  GET / with Host "10.0.0.5:8470" is refused
+  PASS  GET / with the real Host works
+  PASS  session cookie is HttpOnly
+  PASS  session cookie is SameSite=Strict
+  PASS  CSP forbids inline script and foreign sources
+  PASS  CSP forbids framing
+  PASS  nosniff set
+API session and CSRF
+  PASS  API without cookie is 401
+  PASS  API with forged cookie is 401
+  PASS  API with valid cookie works
+  PASS  POST without Origin is refused
+  PASS  POST from a foreign Origin is refused
+  PASS  POST from "null" Origin is refused
+  PASS  POST with right Origin but form content type is refused
+  PASS  POST with right Origin works (a wrong code is a normal 200 answer)
+  PASS  PUT without Origin is refused
+WebSocket handshake
+  PASS  WS with correct Origin, Host and cookie opens
+  PASS  WS from a foreign Origin is refused
+  PASS  WS with no Origin is refused
+  PASS  WS with foreign Host is refused
+  PASS  WS without cookie is refused
+  PASS  WS for a locked level is refused
+  PASS  WS for a nonexistent level is refused
+  PASS  WS on another path is not served
+No host-command or Docker surface
+  PASS  GET /api/exec does not exist
+  PASS  POST /api/exec does not exist
+  PASS  GET /api/run does not exist
+  PASS  POST /api/run does not exist
+  PASS  GET /api/docker does not exist
+  PASS  POST /api/docker does not exist
+  PASS  GET /api/shell does not exist
+  PASS  POST /api/shell does not exist
+  PASS  GET /api/command does not exist
+  PASS  POST /api/command does not exist
+  PASS  GET /api/containers does not exist
+  PASS  POST /api/containers does not exist
+  PASS  odd level id is rejected
+  PASS  static path traversal does not leak package.json
+  PASS  encoded traversal does not leak /etc/passwd
+Front end has no HTML-injection sinks
+  PASS  app.js does not use innerHTML
+  PASS  app.js does not use outerHTML
+  PASS  app.js does not use insertAdjacentHTML
+  PASS  app.js does not use document.write
+  PASS  app.js does not use eval(
+  PASS  app.js does not use new Function
+  PASS  app.js does not use srcdoc
+  PASS  index.html has no inline script
+Error responses stay generic
+  PASS  malformed JSON is a clean 400
+
+t01_web_security: 51 passed, 0 failed
+== t02_level0 
+Start state
+  PASS  Level 0 is available
+  PASS  only built levels are listed, none pretend to exist
+  PASS  Level 1 is locked
+Hidden until asked
+  PASS  detail carries no solution or debrief
+  PASS  no hint text before it is revealed
+  PASS  solution text is not in the detail payload
+  PASS  debrief is refused before completion
+  PASS  solution refuses without explicit confirm
+  PASS  front end bundle does not contain hints or solution text
+Solve it in a real shell
+  PASS  terminal is a real login as rung00
+  PASS  starts in the home directory
+  PASS  login shell (argv0 starts with a dash)
+  PASS  real error for the wrong case: No such file
+  PASS  real error for running a file name: command not found
+  PASS  cat readme prints a 32 character code
+  PASS  readme is rung01:rung00 mode 0640 as designed
+  PASS  other valid ways to read it also work (less, head ~, redirect, absolute path, tail)
+Submission
+  PASS  wrong code is rejected without shaming
+  PASS  empty submission is a 400
+  PASS  Level 1 still locked after a wrong code
+  PASS  correct code with surrounding whitespace is accepted
+  PASS  the page is told that whitespace was trimmed
+  PASS  resubmitting is fine and not a new completion
+  PASS  Level 0 shows completed
+  PASS  Level 1 is unlocked and available now
+  PASS  Level 1 opens (200)
+  PASS  Level 2 is still locked (403)
+  PASS  debrief is now available
+Hints reveal one at a time
+  PASS  hint 1, 2, 3 arrive in order
+  PASS  a fourth request gives nothing new
+  PASS  revealed hints persist in the detail view
+  PASS  solution is returned only on explicit request
+  PASS  progress records hints used and solution revealed
+Learner cannot reach trusted material or future credentials
+  PASS  cannot read the next level's password file (denied or not yet created)
+  PASS  cannot read level 5's password file (denied or not yet created)
+  PASS  cannot list the next user's home
+  PASS  cannot list lab agent and level sources
+  PASS  cannot read provisioning manifests
+  PASS  cannot list the control socket directory
+  PASS  cannot read the control token
+  PASS  cannot connect to the control socket
+  PASS  can read its own password file
+  PASS  learner is not in the app group 11900
+  PASS  learner environment carries no secrets
+  PASS  learner has no sudo
+  PASS  master key is not on the lab filesystem
+  PASS  the next code appears only in the readme the level hands out
+  PASS  setuid helper really runs as rung01 (real 11000, effective 11001)
+
+t02_level0: 48 passed, 0 failed
+== t03_terminal 
+Signals and job control
+  PASS  Ctrl+C interrupts a foreground program (exit status 130)
+  PASS  background job is listed by jobs
+  PASS  fg then Ctrl+C removes the job
+  PASS  Ctrl+Z stops a foreground job
+  PASS  SIGPIPE is default: pipeline ends "141 0", no "Broken pipe" error
+Size, completion, history, text
+  PASS  initial size is what the browser asked for
+  PASS  resize reaches the program (stty size 30 100)
+  PASS  small size works too (10 rows)
+  PASS  Tab completion completes readme
+  PASS  Up arrow recalls history
+  PASS  UTF-8 output is intact
+  PASS  UTF-8 input round-trips
+  PASS  several pasted lines all execute
+  PASS  large output (5000 bytes) passes intact
+  PASS  man pages are installed (man ls)
+  PASS  man pages for cat, find, grep, ssh, tar exist
+  PASS  shell help works (help cd)
+Reconnect to a running shell
+  PASS  reattach reports an existing session (created=false)
+  PASS  scrollback is replayed
+  PASS  same shell process and state after reconnect
+  PASS  background process survived the browser disconnect
+  PASS  a second viewer evicts the first one
+  PASS  second viewer gets the same shell
+Shell exit and fresh shell
+  PASS  exit ends the session and tells the page why
+  PASS  next connection starts a brand new shell
+  PASS  it is a different process
+  PASS  Ctrl+D at an empty prompt ends the shell
+
+t03_terminal: 27 passed, 0 failed
+== t04_reset_health 
+Health on an untouched level
+  PASS  verdict is healthy
+  PASS  checks are labelled infrastructure and expected-restriction separately
+  PASS  expected denials are reported as expected, not as errors
+  PASS  setuid runtime check is present and passing
+  PASS  no_new_privs is off
+  PASS  health output reveals no credential
+  PASS  health output reveals no file paths of secrets
+Learner edits, then health
+  PASS  missing readme is reported as a change by the learner, not as a broken lab
+  PASS  infrastructure checks stay OK while only learner state changed
+  PASS  health did not repair anything silently
+  PASS  health did not reveal the code
+Reset
+  PASS  scope names what is recreated, ended and kept
+  PASS  reset without confirmation is refused
+  PASS  a locked level cannot be reset
+  PASS  reset succeeds
+  PASS  the open terminal is told the shell ended because of the reset
+  PASS  a fresh shell starts after reset
+  PASS  readme is back with the intended owner, group and mode
+  PASS  files the learner created in the home are gone
+  PASS  the credential is unchanged by a level reset
+  PASS  /work files survive a level reset
+  PASS  learner background processes were ended
+  PASS  progress, hints and completion survive the reset
+  PASS  health is healthy again
+Reset-all needs confirmation
+  PASS  reset-all without the typed phrase is refused
+  PASS  progress untouched after a refused reset-all
+
+t04_reset_health: 26 passed, 0 failed
+== t06_limits_pager 
+Settings
+  PASS  defaults are sane
+  PASS  settings can be changed
+  PASS  settings are stored on the server, not in one tab
+  PASS  font size outside 10..28 is refused
+  PASS  unknown height is refused
+  PASS  refused values changed nothing
+Pager at different terminal sizes (real PTY, real util-linux more and less)
+  PASS  at 24 rows, more shows 23 lines, then stops at a --More-- prompt
+  PASS  when output fits, more prints everything and exits by itself
+  PASS  terminal resize reaches the shell (6 rows)
+  PASS  the same 20 lines now need paging: only 5 lines fit at 6 rows
+  PASS  at 50 rows 40 lines fit and more exits
+  PASS  less fills the screen and waits for a key (small)
+  PASS  q leaves the pager and returns to the prompt
+  PASS  on a real file more shows a percentage
+  PASS  pressing v inside more starts the real editor (vi paints ~ filler lines)
+Submission rate limit (per level, then recovers)
+  PASS  requests are answered normally at first
+  PASS  a burst beyond 20 per minute is refused with 429 (first at request 16)
+  PASS  the refusal message is polite and says to wait
+  PASS  hints and other levels/endpoints are not blocked by the submit limit
+  (waiting 62 s for the window to pass)
+  PASS  submissions are accepted again after the window
+
+t06_limits_pager: 20 passed, 0 failed
+
+== 3. persistence across restarts and rebuilds
+snapshot A: {"code":"<32-char value masked>","levels":[{"id":"L00","number":0,"title":"The first file","official":"0 → 1","kind":"official","state":"completed",
+  PASS  snapshot has the code and Level 0 completed
+shell before app restart: {"created":false,"pid":"293","mark":"still-here"}
+  PASS  app returns after restart
+  PASS  progress and credential identical after an app restart
+  PASS  the learner's running shell survives an app restart (same pid, same variable, created=false)
+  PASS  lab returns after restart
+== t05_infra up
+  PASS  after the lab returns, health becomes healthy by itself
+  PASS  terminal works again
+  PASS  a restart means a new shell, and the page is told so (created=true)
+
+t05_infra_up: 3 passed, 0 failed
+  PASS  progress and credential identical after a lab restart
+  PASS  after a lab restart the old shell is gone (marker variable lost; t05 had already opened the new shell)
+== t05_infra down
+  PASS  health says infrastructure problem, not a puzzle problem
+  PASS  the failing check is the lab control socket, with a hint what to run
+  PASS  expected-restriction checks are not reported when the lab is down
+  PASS  app itself still reports OK
+  PASS  reset reports lab_unavailable (503), not success
+  PASS  state endpoint still works and says the lab is not reachable (within a few seconds)
+  PASS  terminal open fails cleanly while lab is down
+  PASS  progress is still readable while the lab is down
+
+t05_infra_down: 8 passed, 0 failed
+  PASS  lab returns after being stopped
+== t05_infra up
+  PASS  after the lab returns, health becomes healthy by itself
+  PASS  terminal works again
+  PASS  a restart means a new shell, and the page is told so (created=true)
+
+t05_infra_up: 3 passed, 0 failed
+-- rebuild: down (volumes kept) then up --build
+  PASS  stack returns after down + rebuild + up
+  PASS  progress and the credential in the real readme are identical after a rebuild
+  PASS  learner work in /work survives a rebuild
+-- clean shutdown
+  PASS  lab stops within 10 seconds with an open shell and a background process
+  PASS  lab exits with status 0 (agent shut down cleanly, not killed)
+  PASS  lab log shows an orderly shutdown
+  PASS  lab starts again
+
+== 4. reset-all, fresh instance, and secrets not leaking through process listings
+reset-all: {"status":200,"ok":true,"backup":"ladder-pre-reset-all-2026-12-11T07-09-37-422Z.db"}
+  PASS  reset-all with the typed phrase succeeds and names a backup
+  PASS  snoop saw real process data (sanity)
+  PASS  no password or code appeared in any process argv/environ/ps while provisioning and resetting
+  PASS  the new readme code differs from the old one (new instance)
+  PASS  backup file of the progress database exists
+  PASS  old progress is archived, not deleted
+  PASS  progress is fresh again after reset-all
+  PASS  learner files in /work are kept by reset-all
+-- replay: the whole level 0 suite on the fresh instance
+== t02_level0 
+Start state
+  PASS  Level 0 is available
+  PASS  only built levels are listed, none pretend to exist
+  PASS  Level 1 is locked
+Hidden until asked
+  PASS  detail carries no solution or debrief
+  PASS  no hint text before it is revealed
+  PASS  solution text is not in the detail payload
+  PASS  debrief is refused before completion
+  PASS  solution refuses without explicit confirm
+  PASS  front end bundle does not contain hints or solution text
+Solve it in a real shell
+  PASS  terminal is a real login as rung00
+  PASS  starts in the home directory
+  PASS  login shell (argv0 starts with a dash)
+  PASS  real error for the wrong case: No such file
+  PASS  real error for running a file name: command not found
+  PASS  cat readme prints a 32 character code
+  PASS  readme is rung01:rung00 mode 0640 as designed
+  PASS  other valid ways to read it also work (less, head ~, redirect, absolute path, tail)
+Submission
+  PASS  wrong code is rejected without shaming
+  PASS  empty submission is a 400
+  PASS  Level 1 still locked after a wrong code
+  PASS  correct code with surrounding whitespace is accepted
+  PASS  the page is told that whitespace was trimmed
+  PASS  resubmitting is fine and not a new completion
+  PASS  Level 0 shows completed
+  PASS  Level 1 is unlocked and available now
+  PASS  Level 1 opens (200)
+  PASS  Level 2 is still locked (403)
+  PASS  debrief is now available
+Hints reveal one at a time
+  PASS  hint 1, 2, 3 arrive in order
+  PASS  a fourth request gives nothing new
+  PASS  revealed hints persist in the detail view
+  PASS  solution is returned only on explicit request
+  PASS  progress records hints used and solution revealed
+Learner cannot reach trusted material or future credentials
+  PASS  cannot read the next level's password file (denied or not yet created)
+  PASS  cannot read level 5's password file (denied or not yet created)
+  PASS  cannot list the next user's home
+  PASS  cannot list lab agent and level sources
+  PASS  cannot read provisioning manifests
+  PASS  cannot list the control socket directory
+  PASS  cannot read the control token
+  PASS  cannot connect to the control socket
+  PASS  can read its own password file
+  PASS  learner is not in the app group 11900
+  PASS  learner environment carries no secrets
+  PASS  learner has no sudo
+  PASS  master key is not on the lab filesystem
+  PASS  the next code appears only in the readme the level hands out
+  PASS  setuid helper really runs as rung01 (real 11000, effective 11001)
+
+t02_level0: 48 passed, 0 failed
+
+== 5. real browser
+  PASS  page loads and the terminal connects
+  PASS  mission shows level and honest official mapping
+  PASS  no hint or solution text is on the page before asking
+  PASS  study aids show concepts, commands and docs as separate groups
+  PASS  cat readme in the browser terminal shows the code
+  PASS  terminal is at least 80 columns wide at 1366px
+  PASS  wrong code shows a calm failure message
+  PASS  right code is accepted and the page says it trimmed whitespace
+  PASS  explanation appears after completion
+  PASS  explanations show code styling, not literal backticks
+  PASS  nav shows Level 0 done and Level 1 open
+  PASS  first hint reveals alone
+  PASS  health dialog separates infrastructure from expected restrictions
+  PASS  health dialog does not show the code
+  PASS  reset dialog lists what is recreated, ended and kept
+  PASS  height control changes the real terminal rows
+  PASS  text size control works
+  PASS  double-click selects a word and Ctrl+C copies it (no interrupt)
+  PASS  clipboard test field shows spaces and tabs
+  PASS  browser showed Disconnected status and a banner with a reconnect button while the app was down
+  PASS  browser reconnects by itself when the app returns
+  PASS  page says it reattached to the running shell
+  PASS  same shell process and variables after the app restarted
+  PASS  markup and script printed by the shell stay inert text (no element, no script run)
+  PASS  clipboard test field does not interpret markup
+  PASS  text size and height survive a page reload (stored on the server)
+  PASS  keyboard: first Tab stop is the skip link
+  PASS  keyboard: the skip link moves focus to the terminal
+  PASS  every button, input and select has an accessible name
+  PASS  visible text meets WCAG AA contrast (4.5:1 normal, 3:1 large)
+  PASS  reset-all button is disabled until the phrase is typed
+  PASS  a wrong-case phrase does not enable it
+  PASS  the exact phrase enables it
+  PASS  after reset-all through the page, Level 0 is open again and nothing is done
+  PASS  the fresh instance hands out a different code
+  PASS  no console errors or CSP violations
+
+browser_smoke: 36 passed, 0 failed
+
+== 6. original progression: batch 1 (levels 1-8), real mechanics from each level's own user
+== t10_batch1 
+(node:45) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+Level 1
+  PASS  L1: detail names the level, its official step and the terminal
+  PASS  L1: the terminal is a login as rung01
+  PASS  L1: rung02's password file exists but is denied to rung01
+  PASS  L1: rung02's home is denied
+  PASS  L1: own password file is readable and is the code earned at the previous level
+  PASS  L1: the only visible file is named - (a single dash)
+  PASS  L1: cat - reads standard input (end of input, no output, no error)
+  PASS  L1: even after -- a lone dash is still standard input
+  PASS  L1: alternative "cat < ./-" prints the same code
+  PASS  L1: alternative "cat /home/rung01/-" prints the same code
+  PASS  L1: alternative "head -n 1 ./-" prints the same code
+  PASS  L1: alternative "cat ~/-" prints the same code
+  PASS  L1: the next code is only in files the level hands out (/home/rung01/-)
+  PASS  L1 debrief: `cat -` really waits for input (as the explanation says)
+  PASS  L1 debrief: `cat -- -` really waits for input (as the explanation says)
+  PASS  L1 debrief: `cat '-'` really waits for input (as the explanation says)
+  PASS  L1 debrief: `cat nofile` really prints "cat: nofile: No such file or directory"
+  PASS  L1: the code found through the real mechanic is the level's code
+  PASS  L1: the page accepts it
+  PASS  L1: shows completed and the next level opens
+  PASS  L1: a wrong code is still refused after completion
+
+Level 2
+  PASS  L2: detail names the level, its official step and the terminal
+  PASS  L2: the terminal is a login as rung02
+  PASS  L2: rung03's password file exists but is denied to rung02
+  PASS  L2: rung03's home is denied
+  PASS  L2: own password file is readable and is the code earned at the previous level
+  PASS  L2: the file name has spaces and starts with two dashes
+  PASS  L2: alternative `cat './--spaces in this filename--'` prints the same code
+  PASS  L2: alternative `cat ./*filename--` prints the same code
+  PASS  L2: alternative `cat < '--spaces in this filename--'` prints the same code
+  PASS  L2: alternative `cat -- *filename--` prints the same code
+  PASS  L2: Tab completion writes the escaped name (backslashes before the spaces)
+  PASS  L2: the next code is only in files the level hands out (/home/rung02/--spaces in this filename--)
+  PASS  L2 debrief: `cat --spaces in this filename--` really prints "cat: unrecognized option '--spaces'"
+  PASS  L2 debrief: `cat spaces in this filename--` really prints "cat: spaces: No such file or directory"
+  PASS  L2 debrief: `cat "--spaces in this filename--"` really prints "cat: unrecognized option '--spaces in this filenam"
+  PASS  L2: the code found through the real mechanic is the level's code
+  PASS  L2: the page accepts it
+  PASS  L2: shows completed and the next level opens
+  PASS  L2: a wrong code is still refused after completion
+
+Level 3
+  PASS  L3: detail names the level, its official step and the terminal
+  PASS  L3: the terminal is a login as rung03
+  PASS  L3: rung04's password file exists but is denied to rung03
+  PASS  L3: rung04's home is denied
+  PASS  L3: own password file is readable and is the code earned at the previous level
+  PASS  L3: plain ls shows nothing in inhere
+  PASS  L3: ls -la shows the dot file
+  PASS  L3: hidden is not protected: it is a normal 640 file readable through the group
+  PASS  L3: alternative `cat inhere/.*` also reaches the code
+  PASS  L3: alternative `cd inhere && cat .unlisted; cd ..` also reaches the code
+  PASS  L3: alternative `find inhere -type f -exec cat {} +` also reaches the code
+  PASS  L3: alternative `cat "$(ls -A -d inhere/* inhere/.[!.]*  2>/dev/null | head -n 1)"` also reaches the code
+  PASS  L3: the next code is only in files the level hands out (/home/rung03/inhere/.unlisted)
+  PASS  L3 debrief: `ls inhere` prints nothing (as the explanation says)
+  PASS  L3 debrief: `cat inhere/*` really prints "cat: 'inhere/*': No such file or directory"
+  PASS  L3 debrief: `cat inhere` really prints "cat: inhere: Is a directory"
+  PASS  L3: the code found through the real mechanic is the level's code
+  PASS  L3: the page accepts it
+  PASS  L3: shows completed and the next level opens
+  PASS  L3: a wrong code is still refused after completion
+
+Level 4
+  PASS  L4: detail names the level, its official step and the terminal
+  PASS  L4: the terminal is a login as rung04
+  PASS  L4: rung05's password file exists but is denied to rung04
+  PASS  L4: rung05's home is denied
+  PASS  L4: own password file is readable and is the code earned at the previous level
+  PASS  L4: exactly one of the ten files is reported as text
+  PASS  L4: several of the other files contain a terminal control sequence (ESC ( 0, a character-set switch)
+  PASS  L4: reset runs and the terminal keeps working afterwards
+  PASS  L4: alternative `file inhere/./-file* | grep text` works
+  PASS  L4: alternative `grep -I -h . inhere/-file*` works
+  PASS  L4: alternative `find inhere -type f -exec file {} + | grep -c text` works
+  PASS  L4: the next code is only in files the level hands out (/home/rung04/inhere/-file02)
+  PASS  L4 debrief: `cat -file00` really prints "cat: invalid option -- 'f'"
+  PASS  L4 debrief: `file *` really prints "Cannot open `ile00'"
+  PASS  L4: the code found through the real mechanic is the level's code
+  PASS  L4: the page accepts it
+  PASS  L4: shows completed and the next level opens
+  PASS  L4: a wrong code is still refused after completion
+
+Level 5
+  PASS  L5: detail names the level, its official step and the terminal
+  PASS  L5: the terminal is a login as rung05
+  PASS  L5: rung06's password file exists but is denied to rung05
+  PASS  L5: rung06's home is denied
+  PASS  L5: own password file is readable and is the code earned at the previous level
+  PASS  L5: there are 100 files under inhere in 20 directories
+  PASS  L5: size alone leaves several files; permissions remove some; type must still be checked
+  PASS  L5: without the c suffix the size is counted in 512-byte blocks and nothing matches
+  PASS  L5: exactly one of the remaining candidates is human-readable
+  PASS  L5: du -b reports 1033 bytes, plain du reports disk blocks (rounded up) instead
+  PASS  L5: every file name has a dash, a space or a leading dot (quoting matters)
+  PASS  L5: the next code is only in files the level hands out (/home/rung05/inhere/maybe19/spaces file1)
+  PASS  L5 debrief: `find . -size 1033` prints nothing (as the explanation says)
+  PASS  L5 debrief: `cat ./maybe00/spaces file1` really prints "cat: ./maybe00/spaces: No such file or directory"
+  PASS  L5: the code found through the real mechanic is the level's code
+  PASS  L5: the page accepts it
+  PASS  L5: shows completed and the next level opens
+  PASS  L5: a wrong code is still refused after completion
+
+Level 6
+  PASS  L6: detail names the level, its official step and the terminal
+  PASS  L6: the terminal is a login as rung06
+  PASS  L6: rung07's password file exists but is denied to rung06
+  PASS  L6: rung07's home is denied
+  PASS  L6: own password file is readable and is the code earned at the previous level
+  PASS  L6: the search prints permission errors on stderr
+  PASS  L6: with stderr hidden exactly one file matches all three properties
+  PASS  L6: any two of the three properties leave several decoys
+  PASS  L6: rung07's own password file is NOT a match (its group is rung07)
+  PASS  L6: ls -l shows owner rung07, group rung06, 33 bytes
+  PASS  L6: the next code is only in files the level hands out (/var/cache/archive-old/2019/q3/rung07.dat)
+  PASS  L6 debrief: `find / -user rung07 -group rung06 -size 33c` really prints "Permission denied"
+  PASS  L6 debrief: `find / -user rung07 -group rung06 -size 33c > /dev/null` really prints "Permission denied"
+  PASS  L6: the code found through the real mechanic is the level's code
+  PASS  L6: the page accepts it
+  PASS  L6: shows completed and the next level opens
+  PASS  L6: a wrong code is still refused after completion
+
+Level 7
+  PASS  L7: detail names the level, its official step and the terminal
+  PASS  L7: the terminal is a login as rung07
+  PASS  L7: rung08's password file exists but is denied to rung07
+  PASS  L7: rung08's home is denied
+  PASS  L7: own password file is readable and is the code earned at the previous level
+  PASS  L7: data.txt has 6000 lines
+  PASS  L7: the matching line is "millionth", a tab, then the code
+  PASS  L7: a shorter pattern matches decoys too (million, millions, millionth)
+  PASS  L7: a wrong-case pattern finds nothing and grep exits with status 1
+  PASS  L7: alternative `grep -w millionth data.txt | cut -f2` gives the same code
+  PASS  L7: alternative `awk '$1=="millionth" {print $2}' data.txt` gives the same code
+  PASS  L7: alternative `sed -n '/millionth/p' data.txt | cut -f 2` gives the same code
+  PASS  L7: the next code is only in files the level hands out (/home/rung07/data.txt)
+  PASS  L7 debrief: `grep millionth` really waits for input (as the explanation says)
+  PASS  L7 debrief: `grep Millionth data.txt` prints nothing (as the explanation says)
+  PASS  L7 debrief: `millionth data.txt` really prints "millionth: command not found"
+  PASS  L7: the code found through the real mechanic is the level's code
+  PASS  L7: the page accepts it
+  PASS  L7: shows completed and the next level opens
+  PASS  L7: a wrong code is still refused after completion
+
+Level 8
+  PASS  L8: detail names the level, its official step and the terminal
+  PASS  L8: the terminal is a login as rung08
+  PASS  L8: rung09's password file exists but is denied to rung08
+  PASS  L8: rung09's home is denied
+  PASS  L8: own password file is readable and is the code earned at the previous level
+  PASS  L8: data.txt has 10001 lines
+  PASS  L8: uniq alone on the unsorted file is useless (almost every line survives)
+  PASS  L8: sort then uniq -u leaves exactly one line
+  PASS  L8: counting shows that line with a count of 1
+  PASS  L8: the awk counter finds the same line without sorting
+  PASS  L8: the next code is only in files the level hands out (/home/rung08/data.txt)
+  PASS  L8: the code found through the real mechanic is the level's code
+  PASS  L8: the page accepts it
+  PASS  L8: shows completed and the next level opens
+  PASS  L8: a wrong code is still refused after completion
+
+After level 8
+  PASS  after level 8 the next level (9) is unlocked and not completed
+  PASS  and its detail opens (it is built in batch 2)
+
+Fresh instances: reset everything twice and solve levels 1-8 again with the same one-line solutions
+  PASS  replay 1: reset-all accepted
+  PASS  replay 1: new instance gives a new code for level 1
+  PASS  replay 1: level 1 is solvable on the fresh instance and yields the expected code
+  PASS  replay 1: level 1 accepted
+  PASS  replay 1: level 2 is solvable on the fresh instance and yields the expected code
+  PASS  replay 1: level 2 accepted
+  PASS  replay 1: level 3 is solvable on the fresh instance and yields the expected code
+  PASS  replay 1: level 3 accepted
+  PASS  replay 1: level 4 is solvable on the fresh instance and yields the expected code
+  PASS  replay 1: level 4 accepted
+  PASS  replay 1: level 5 is solvable on the fresh instance and yields the expected code
+  PASS  replay 1: level 5 accepted
+  PASS  replay 1: level 6 is solvable on the fresh instance and yields the expected code
+  PASS  replay 1: level 6 accepted
+  PASS  replay 1: level 7 is solvable on the fresh instance and yields the expected code
+  PASS  replay 1: level 7 accepted
+  PASS  replay 1: level 8 is solvable on the fresh instance and yields the expected code
+  PASS  replay 1: level 8 accepted
+  PASS  replay 2: reset-all accepted
+  PASS  replay 2: new instance gives a new code for level 1
+  PASS  replay 2: level 1 is solvable on the fresh instance and yields the expected code
+  PASS  replay 2: level 1 accepted
+  PASS  replay 2: level 2 is solvable on the fresh instance and yields the expected code
+  PASS  replay 2: level 2 accepted
+  PASS  replay 2: level 3 is solvable on the fresh instance and yields the expected code
+  PASS  replay 2: level 3 accepted
+  PASS  replay 2: level 4 is solvable on the fresh instance and yields the expected code
+  PASS  replay 2: level 4 accepted
+  PASS  replay 2: level 5 is solvable on the fresh instance and yields the expected code
+  PASS  replay 2: level 5 accepted
+  PASS  replay 2: level 6 is solvable on the fresh instance and yields the expected code
+  PASS  replay 2: level 6 accepted
+  PASS  replay 2: level 7 is solvable on the fresh instance and yields the expected code
+  PASS  replay 2: level 7 accepted
+  PASS  replay 2: level 8 is solvable on the fresh instance and yields the expected code
+  PASS  replay 2: level 8 accepted
+
+t10_batch1: 186 passed, 0 failed
+
+== 7. original progression: batch 2 (levels 9-16), services, TLS and real key logins
+== t11_batch2 
+(node:110) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+Level 9
+  PASS  L9: detail names the level, its official step and the terminal
+  PASS  L9: the terminal is a login as rung09
+  PASS  L9: rung10's password file exists but is denied to rung09
+  PASS  L9: rung10's home is denied
+  PASS  L9: own password file is readable and is the code earned at the previous level
+  PASS  L9: file reports plain "data" (not text)
+  PASS  L9: strings prints very many accidental lines
+  PASS  L9: exactly three lines start with ===: the target and two decoys
+  PASS  L9: grep on the binary file only says "binary file matches"
+  PASS  L9: alternative `grep -a -o '=== [[:alnum:]]*' data.txt` shows the code
+  PASS  L9: alternative `strings -n 20 data.txt` shows the code
+  PASS  L9: alternative `strings data.txt | grep '^===' | awk '{print $2}'` shows the code
+  PASS  L9: the hint line "strings data.txt | grep ===" shows several lines starting with =
+  PASS  L9: the next code appears verbatim in 1 file(s) the learner can read (/home/rung09/data.txt)
+  PASS  L9 debrief: `strings` really waits for input (as the explanation says)
+  PASS  L9 debrief: `grep === data.txt` really prints "binary file matches"
+  PASS  L9 docs: `man strings` exists in the lab
+  PASS  L9 docs: `man grep` exists in the lab
+  PASS  L9: the code found through the real mechanic is the level's code
+  PASS  L9: the page accepts it
+  PASS  L9: shows completed and the next level opens
+  PASS  L9: a wrong code is still refused after completion
+
+Level 10
+  PASS  L10: detail names the level, its official step and the terminal
+  PASS  L10: the terminal is a login as rung10
+  PASS  L10: rung11's password file exists but is denied to rung10
+  PASS  L10: rung11's home is denied
+  PASS  L10: own password file is readable and is the code earned at the previous level
+  PASS  L10: data.txt is only base64 characters
+  PASS  L10: the plain text is not in the file (base64 only)
+  PASS  L10: base64 -d prints a readable sentence with the code
+  PASS  L10: encoding again (no -d) is reversible but not the answer
+  PASS  L10: alternative `openssl base64 -d -in data.txt` gives the code
+  PASS  L10: alternative `python3 -m base64 -d data.txt` gives the code
+  PASS  L10: alternative `tr -d "\n" < data.txt | base64 -d` gives the code
+  PASS  L10: the next code appears verbatim in 0 file(s) the learner can read (none)
+  PASS  L10 debrief: `base64 -d data.txt extra.txt` really prints "extra operand"
+  PASS  L10 debrief: `decode data.txt` really prints "decode: command not found"
+  PASS  L10 docs: `man base64` exists in the lab
+  PASS  L10: the code found through the real mechanic is the level's code
+  PASS  L10: the page accepts it
+  PASS  L10: shows completed and the next level opens
+  PASS  L10: a wrong code is still refused after completion
+
+Level 11
+  PASS  L11: detail names the level, its official step and the terminal
+  PASS  L11: the terminal is a login as rung11
+  PASS  L11: rung12's password file exists but is denied to rung11
+  PASS  L11: rung12's home is denied
+  PASS  L11: own password file is readable and is the code earned at the previous level
+  PASS  L11: the plain text is not in the file
+  PASS  L11: tr prints the sentence with the code
+  PASS  L11: rotating only lower case leaves the code wrong
+  PASS  L11: applying ROT13 twice returns the original file
+  PASS  L11: alternative `cat data.txt | tr 'A-Za-z' 'N-ZA-Mn-za-m'...` gives the code
+  PASS  L11: alternative `python3 -c "import codecs,sys; print(codecs.decode...` gives the code
+  PASS  L11: alternative `sed 'y/ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq...` gives the code
+  PASS  L11: the next code appears verbatim in 0 file(s) the learner can read (none)
+  PASS  L11 debrief: `tr 'A-Za-z' 'N-ZA-Mn-za-m' data.txt` really prints "extra operand"
+  PASS  L11 debrief: `tr A-Za-z N-ZA-Mn-za-m < nofile.txt` really prints "No such file or directory"
+  PASS  L11 debrief: `rot13 data.txt` really prints "rot13: command not found"
+  PASS  L11 docs: `man tr` exists in the lab
+  PASS  L11: the code found through the real mechanic is the level's code
+  PASS  L11: the page accepts it
+  PASS  L11: shows completed and the next level opens
+  PASS  L11: a wrong code is still refused after completion
+
+Level 12
+  PASS  L12: detail names the level, its official step and the terminal
+  PASS  L12: the terminal is a login as rung12
+  PASS  L12: rung13's password file exists but is denied to rung12
+  PASS  L12: rung13's home is denied
+  PASS  L12: own password file is readable and is the code earned at the previous level
+  PASS  L12: data.txt is an xxd-style hexdump
+  PASS  L12: mktemp -d makes a private (700) directory owned by the learner
+  PASS  L12: seven layers, all three formats appear
+  PASS  L12: the innermost file is ASCII text
+  PASS  L12: the by-hand walk reaches the same code
+  PASS  L12: gzip -d on a file without a known suffix is refused
+  PASS  L12: the first layer is one of gzip, bzip2 or tar
+  PASS  L12: the next code appears verbatim in 0 file(s) the learner can read (none)
+  PASS  L12 debrief: `cp data.txt f; gzip -d f` really prints "unknown suffix"
+  PASS  L12 debrief: `cd /tmp/nothere` really prints "No such file or directory"
+  PASS  L12 docs: `man xxd` exists in the lab
+  PASS  L12 docs: `man file` exists in the lab
+  PASS  L12 docs: `man gzip` exists in the lab
+  PASS  L12 docs: `man bzip2` exists in the lab
+  PASS  L12 docs: `man tar` exists in the lab
+  PASS  L12 docs: `man mktemp` exists in the lab
+  PASS  L12: the code found through the real mechanic is the level's code
+  PASS  L12: the page accepts it
+  PASS  L12: shows completed and the next level opens
+  PASS  L12: a wrong code is still refused after completion
+
+Level 12: reset removes the learner's files in /tmp
+  PASS  L12: reset accepted
+  PASS  L12: the temporary directory is gone after reset
+  PASS  L12: after reset the same code is still reachable
+
+Level 13
+  PASS  L13: detail names the level, its official step and the terminal
+  PASS  L13: the terminal is a login as rung13
+  PASS  L13: rung14's password file exists but is denied to rung13
+  PASS  L13: rung14's home is denied
+  PASS  L13: own password file is readable and is the code earned at the previous level
+  PASS  L13: the key is owned by rung14 and group-readable by rung13 (mode 640)
+  PASS  L13: reading the next password directly is denied
+  PASS  L13: first connection asks whether to trust the server key
+  PASS  L13: the remote shell is a login shell of rung14
+  PASS  L13: exit returns to the rung13 shell
+  PASS  L13: the key does not open any other account (rung15)
+  PASS  L13: a key of your own is refused (the server checks the exact key)
+  PASS  L13: a damaged copy of the key is refused
+  PASS  L13: a missing identity file only gives a warning, then the login fails without a password
+  PASS  L13: the one-line form (command after the host) gives the same code
+  PASS  L13: scp alternative copies the file over the same login
+  PASS  L13: the next code appears verbatim in 0 file(s) the learner can read (none)
+  PASS  L13 debrief: `cat /etc/ladder_pass/rung14` really prints "Permission denied"
+  PASS  L13 debrief: `ssh rung14@localhost` really waits for input (as the explanation says)
+  PASS  L13 docs: `man ssh` exists in the lab
+  PASS  L13 docs: `man ssh_config` exists in the lab
+  PASS  L13 docs: `man sshd` exists in the lab
+  PASS  L13: the code found through the real mechanic is the level's code
+  PASS  L13: the page accepts it
+  PASS  L13: shows completed and the next level opens
+  PASS  L13: a wrong code is still refused after completion
+
+Level 13: reset replaces the key pair
+  PASS  L13: reset accepted
+  PASS  L13: reset also removed the learner's copy in /tmp
+  PASS  L13: the key file in the home is a new key (different from the one before reset)
+  PASS  L13: the new key logs in and reaches the same code
+
+Level 14
+  PASS  L14: detail names the level, its official step and the terminal
+  PASS  L14: the terminal is a login as rung14
+  PASS  L14: rung15's password file exists but is denied to rung14
+  PASS  L14: rung15's home is denied
+  PASS  L14: own password file is readable and is the code earned at the previous level
+  PASS  L14: ss lists port 30000 listening on 127.0.0.1 only
+  PASS  L14: a wrong code gets a refusal line
+  PASS  L14: the service answers with one line of text and the code
+  PASS  L14: a closed port is refused (status 1, nothing printed)
+  PASS  L14: pipe form works
+  PASS  L14: ncat works
+  PASS  L14: bash /dev/tcp works
+  PASS  L14: the service runs as the unprivileged ladsvc user and shows no secret in its command line
+  PASS  L14: the service configuration (which holds the codes) is not readable by the learner
+  PASS  L14: the service process memory is not readable
+  PASS  L14: the next code appears verbatim in 0 file(s) the learner can read (none)
+  PASS  L14 debrief: `nc localhost` really prints "missing port number"
+  PASS  L14 debrief: `echo wrongcode | nc localhost 30000` really prints "That is not the code for this level."
+  PASS  L14 debrief: `nc localhost 30009` prints nothing (as the explanation says)
+  PASS  L14 docs: `man nc` exists in the lab
+  PASS  L14 docs: `man ss` exists in the lab
+  PASS  L14: the code found through the real mechanic is the level's code
+  PASS  L14: the page accepts it
+  PASS  L14: shows completed and the next level opens
+  PASS  L14: a wrong code is still refused after completion
+
+Level 15
+  PASS  L15: detail names the level, its official step and the terminal
+  PASS  L15: the terminal is a login as rung15
+  PASS  L15: rung16's password file exists but is denied to rung15
+  PASS  L15: rung16's home is denied
+  PASS  L15: own password file is readable and is the code earned at the previous level
+  PASS  L15: plain nc gets no answer from the TLS port
+  PASS  L15: s_client -quiet prints only the answer (stdout)
+  PASS  L15: the self-signed certificate warning still goes to the error stream
+  PASS  L15: without -quiet the handshake report is printed (certificate, protocol)
+  PASS  L15: a line starting with Q ends an interactive s_client with DONE (CONNECTED COMMANDS)
+  PASS  L15: a line starting with k sends KEYUPDATE (and is not data)
+  PASS  L15: with -quiet the same line is data: the service answers with its refusal
+  PASS  L15: -ign_eof alternative also returns the code
+  PASS  L15: ncat --ssl alternative
+  PASS  L15: socat alternative
+  PASS  L15: a closed port shows a connect error from the OS
+  PASS  L15: the next code appears verbatim in 0 file(s) the learner can read (none)
+  PASS  L15 debrief: `nc localhost 30001 < /etc/ladder_pass/rung15` prints nothing (as the explanation says)
+  PASS  L15 debrief: `openssl s_client -connect localhost:30001 < /etc/ladder_pass/rung15` really prints "DONE" (or RENEGOTIATING / KEYUPDATE)
+  PASS  L15 debrief: `openssl s_client -connect localhost -quiet < /etc/ladder_pass/rung15` really prints "Connection refused"
+  PASS  L15 docs: `man s_client` exists in the lab
+  PASS  L15: the code found through the real mechanic is the level's code
+  PASS  L15: the page accepts it
+  PASS  L15: shows completed and the next level opens
+  PASS  L15: a wrong code is still refused after completion
+
+Level 16
+  PASS  L16: detail names the level, its official step and the terminal
+  PASS  L16: the terminal is a login as rung16
+  PASS  L16: rung17's password file exists but is denied to rung16
+  PASS  L16: rung17's home is denied
+  PASS  L16: own password file is readable and is the code earned at the previous level
+  PASS  L16: nmap finds exactly five open ports in the range
+  PASS  L16: nmap -sV labels two of them as ssl (ssl/unknown, ssl/echo) and three as plain echo
+  PASS  L16: nmap without a target says so
+  PASS  L16: three plain echo ports, one TLS echo port, one TLS port that returns a key
+  PASS  L16: the TLS echo port sends the code straight back and never closes (timeout ends it with status 124)
+  PASS  L16: the answer starts with a sentence before the key
+  PASS  L16: a key file readable by others is refused ("UNPROTECTED PRIVATE KEY FILE")
+  PASS  L16: the key file with the sentence still on top is not a valid key
+  PASS  L16: after chmod 600 the key logs in as rung17
+  PASS  L16: the key does not open the own account
+  PASS  L16: the one-line search finds the port, saves the key and reads the code
+  PASS  L16: ss shows the same five listeners
+  PASS  L16: the next code appears verbatim in 0 file(s) the learner can read (none)
+  PASS  L16 debrief: `nmap -p 31000-32000` really prints "No targets were specified"
+  PASS  L16 debrief: `ssh -i /dev/null rung17@localhost` really waits for input (as the explanation says)
+  PASS  L16 debrief: `chmod 600` really prints "missing operand"
+  PASS  L16 docs: `man nmap` exists in the lab
+  PASS  L16 docs: `man ss` exists in the lab
+  PASS  L16 docs: `man s_client` exists in the lab
+  PASS  L16 docs: `man chmod` exists in the lab
+  PASS  L16: the code found through the real mechanic is the level's code
+  PASS  L16: the page accepts it
+  PASS  L16: shows completed and the next level opens
+  PASS  L16: a wrong code is still refused after completion
+
+After level 16 the next level is open
+  PASS  after level 16 the next level (17) is unlocked and not completed
+  PASS  opening it works (200), and the level after it is not unlocked yet
+
+Fresh instances: reset everything twice and solve levels 9-16 again with the same one-line solutions
+  PASS  replay 1: reset-all accepted
+  PASS  replay 1: new instance gives a new code for level 9
+  PASS  replay 1: level 9 is solvable on the fresh instance and yields the expected code
+  PASS  replay 1: level 9 accepted
+  PASS  replay 1: level 10 is solvable on the fresh instance and yields the expected code
+  PASS  replay 1: level 10 accepted
+  PASS  replay 1: level 11 is solvable on the fresh instance and yields the expected code
+  PASS  replay 1: level 11 accepted
+  PASS  replay 1: level 12 is solvable on the fresh instance and yields the expected code
+  PASS  replay 1: level 12 accepted
+  PASS  replay 1: level 13 is solvable on the fresh instance and yields the expected code
+  PASS  replay 1: level 13 accepted
+  PASS  replay 1: level 14 is solvable on the fresh instance and yields the expected code
+  PASS  replay 1: level 14 accepted
+  PASS  replay 1: level 15 is solvable on the fresh instance and yields the expected code
+  PASS  replay 1: level 15 accepted
+  PASS  replay 1: level 16 is solvable on the fresh instance and yields the expected code
+  PASS  replay 1: level 16 accepted
+  PASS  replay 2: reset-all accepted
+  PASS  replay 2: new instance gives a new code for level 9
+  PASS  replay 2: level 9 is solvable on the fresh instance and yields the expected code
+  PASS  replay 2: level 9 accepted
+  PASS  replay 2: level 10 is solvable on the fresh instance and yields the expected code
+  PASS  replay 2: level 10 accepted
+  PASS  replay 2: level 11 is solvable on the fresh instance and yields the expected code
+  PASS  replay 2: level 11 accepted
+  PASS  replay 2: level 12 is solvable on the fresh instance and yields the expected code
+  PASS  replay 2: level 12 accepted
+  PASS  replay 2: level 13 is solvable on the fresh instance and yields the expected code
+  PASS  replay 2: level 13 accepted
+  PASS  replay 2: level 14 is solvable on the fresh instance and yields the expected code
+  PASS  replay 2: level 14 accepted
+  PASS  replay 2: level 15 is solvable on the fresh instance and yields the expected code
+  PASS  replay 2: level 15 accepted
+  PASS  replay 2: level 16 is solvable on the fresh instance and yields the expected code
+  PASS  replay 2: level 16 accepted
+
+t11_batch2: 238 passed, 0 failed
+
+== 8. original progression: batch 3 (levels 17-24), diff, logout login, setuid helpers, cron and a pin service
+== t12_batch3 
+(node:530) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+Level 17
+  PASS  L17: detail names the level, its official step and the terminal
+  PASS  L17: the terminal is a login as rung17
+  PASS  L17: rung18's password file exists but is denied to rung17
+  PASS  L17: rung18's home is denied
+  PASS  L17: own password file is readable and is the code earned at the previous level
+  PASS  L17: both files have 100 lines
+  PASS  L17: diff reports exactly one changed line (NcN, <, ---, >)
+  PASS  L17: diff exits with status 1 when files differ
+  PASS  L17: swapping the arguments swaps the markers (< is now the new line)
+  PASS  L17: alternative `grep -vxFf passwords.old passwords.new` prints the new line
+  PASS  L17: alternative `comm -13 <(sort passwords.old) <(sort passwords.new)` prints the new line
+  PASS  L17: alternative `diff passwords.old passwords.new | grep '^>' | cut -c3-` prints the new line
+  PASS  L17: the line marked < is an old line (not the answer)
+  PASS  L17: the next code appears verbatim in 1 file(s) the learner can read (/home/rung17/passwords.new)
+  PASS  L17 debrief: `diff passwords.old` really prints "missing operand after 'passwords.old'"
+  PASS  L17 debrief: `diff passwords.old passwords.nwe` really prints "No such file or directory"
+  PASS  L17 docs: `man diff` exists in the lab
+  PASS  L17 docs: `man comm` exists in the lab
+  PASS  L17: the code found through the real mechanic is the level's code
+  PASS  L17: the page accepts it
+  PASS  L17: shows completed and the next level opens
+  PASS  L17: a wrong code is still refused after completion
+
+Level 18
+  PASS  L18: detail names the level, its official step and the terminal
+  PASS  L18: the terminal is a login as bench
+  PASS  L18: rung19's password file exists but is denied to bench
+  PASS  L18: rung19's home is denied
+  PASS  L18: rung18's password file is denied to bench (the page hands the earned code out instead)
+  PASS  L18: the page hands out the earned password of rung18 (the code of level 17)
+  PASS  L18: the earlier level has no such box
+  PASS  L18: the terminal is labelled as the workbench
+  PASS  L18: the shell starts in the bench home
+  PASS  L18: the readme is not readable from the workbench
+  PASS  L18: a wrong password is refused ("Permission denied")
+  PASS  L18: an interactive login prints the farewell and returns to the workbench prompt
+  PASS  L18: a command run through ssh is a non-interactive shell as rung18 (no i in $-)
+  PASS  L18: `ssh rung18@localhost cat readme` returns the code without any logout
+  PASS  L18: alternative: -t with /bin/sh runs and does not read .bashrc (no Byebye)
+  PASS  L18: alternative: scp copies the file without a shell
+  PASS  L18: alternative: bash --norc skips the startup file
+  PASS  L18: the next code appears verbatim in 0 file(s) the learner can read (none)
+  PASS  L18 debrief: `cat /home/rung18/readme` really prints "Permission denied"
+  PASS  L18 debrief: `ssh rung18` really prints "Could not resolve hostname"
+  PASS  L18 docs: `man ssh` exists in the lab
+  PASS  L18 docs: `man bash` exists in the lab
+  PASS  L18: the code found through the real mechanic is the level's code
+  PASS  L18: the page accepts it
+  PASS  L18: shows completed and the next level opens
+  PASS  L18: a wrong code is still refused after completion
+
+Level 19
+  PASS  L19: detail names the level, its official step and the terminal
+  PASS  L19: the terminal is a login as rung19
+  PASS  L19: rung20's password file exists but is denied to rung19
+  PASS  L19: rung20's home is denied
+  PASS  L19: own password file is readable and is the code earned at the previous level
+  PASS  L19: the helper is -rwsr-x--- owned by rung20, group rung19 (mode 4750)
+  PASS  L19: the file system under the home is not nosuid, and the shell has no_new_privs off
+  PASS  L19: the helper runs a command with euid rung20 and uid rung19
+  PASS  L19: bash drops the effective identity by itself (no euid in its id output)
+  PASS  L19: bash -p keeps it
+  PASS  L19: an unknown program is reported by the helper itself
+  PASS  L19: alternative `./rung20-do bash -p -c "cat /etc/ladder_pass/rung20"` prints the code
+  PASS  L19: alternative `./rung20-do head -n 1 /etc/ladder_pass/rung20` prints the code
+  PASS  L19: the helper acts as rung20 only: the code of level 21 is not reachable through it
+  PASS  L19: the next code appears verbatim in 0 file(s) the learner can read (none)
+  PASS  L19 debrief: `./rung20-do` really prints "effective user"
+  PASS  L19 debrief: `rung20-do cat /etc/ladder_pass/rung20` really prints "command not found"
+  PASS  L19 debrief: `cat /etc/ladder_pass/rung20` really prints "Permission denied"
+  PASS  L19 docs: `man chmod` exists in the lab
+  PASS  L19 docs: `man credentials` exists in the lab
+  PASS  L19: the code found through the real mechanic is the level's code
+  PASS  L19: the page accepts it
+  PASS  L19: shows completed and the next level opens
+  PASS  L19: a wrong code is still refused after completion
+
+Level 20
+  PASS  L20: the page lists two terminals (target and second)
+  PASS  L20: a terminal role the level does not list is refused
+  PASS  L20: both terminals are rung20 and they are different shells
+  PASS  L20: suconnect is setuid rung21 (-rwsr-x--- rung21 rung20)
+  PASS  L20: with no argument it prints its usage
+  PASS  L20: a low port is refused
+  PASS  L20: with nobody listening it reports a refused connection
+  PASS  L20: a wrong line gets "That is not the password" and nothing is sent
+  PASS  L20: the listener received nothing back
+  PASS  L20: the helper reads this level's code, sees a match and says so
+  PASS  L20: the next code arrives in the first terminal
+  PASS  L20: one-terminal alternative with a background listener
+  PASS  L20: ncat as the listener works too
+  PASS  L20: the next code appears nowhere the learner can read (only inside the exchange)
+  PASS  L20 debrief: `./suconnect 4444` really prints "Connection refused"
+  PASS  L20 debrief: `./suconnect 80` really prints "The port must be a number from 1024 to 65535."
+  PASS  L20 debrief: `./suconnect` really prints "Usage:"
+  PASS  L20 docs: `man nc` exists in the lab
+  PASS  L20 docs: `man bash` exists in the lab
+  PASS  L20: the code found through the real mechanic is the level's code
+  PASS  L20: the page accepts it
+  PASS  L20: shows completed and the next level opens
+  PASS  L20: a wrong code is still refused after completion
+
+Level 21
+  PASS  L21: detail names the level, its official step and the terminal
+  PASS  L21: the terminal is a login as rung21
+  PASS  L21: rung22's password file exists but is denied to rung21
+  PASS  L21: rung22's home is denied
+  PASS  L21: own password file is readable and is the code earned at the previous level
+  PASS  L21: the cron file names the user and the script (every minute)
+  PASS  L21: the script and the cron file are root-owned and not writable by the learner
+  PASS  L21: the output file exists at once, owned by rung22 with mode 644
+  PASS  L21: the learner cannot delete the output (sticky /tmp, other owner)
+  PASS  L21: reading the script and then the file gives the code
+  PASS  L21: cron really fires: the file is rewritten within about a minute
+  PASS  L21: the next code appears verbatim in 1 file(s) the learner can read (/tmp/21aa2dxhrqfmcrkpu93iilav)
+  PASS  L21 debrief: `cat /etc/cron.d` really prints "Is a directory"
+  PASS  L21 debrief: `crontab -l` really prints "no crontab for rung21"
+  PASS  L21 debrief: `cat /etc/ladder_pass/rung22` really prints "Permission denied"
+  PASS  L21 docs: `man 5 crontab` exists in the lab
+  PASS  L21 docs: `man cron` exists in the lab
+  PASS  L21: the code found through the real mechanic is the level's code
+  PASS  L21: the page accepts it
+  PASS  L21: shows completed and the next level opens
+  PASS  L21: a wrong code is still refused after completion
+
+Level 22
+  PASS  L22: detail names the level, its official step and the terminal
+  PASS  L22: the terminal is a login as rung22
+  PASS  L22: rung23's password file exists but is denied to rung22
+  PASS  L22: rung23's home is denied
+  PASS  L22: own password file is readable and is the code earned at the previous level
+  PASS  L22: the cron file and the script are readable; the job runs as rung23
+  PASS  L22: the hash has 32 hex characters
+  PASS  L22: the file named by that hash exists, owned by rung23, mode 644
+  PASS  L22: the name has no stray characters when cut is used
+  PASS  L22: without cut the hash is followed by a dash
+  PASS  L22: running the script yourself publishes YOUR code under YOUR name
+  PASS  L22: the file of rung23 holds the code of level 23
+  PASS  L22: variable alternative
+  PASS  L22: the user-name variable alternative gives the same name
+  PASS  L22: cron really fires: the file is rewritten within about a minute
+  PASS  L22: the next code appears verbatim in 1 file(s) the learner can read (/tmp/<32-char value masked>)
+  PASS  L22 debrief: `bash /usr/local/bin/cronjob_rung23.sh` really prints "Copying /etc/ladder_pass/rung22 to /tmp/"
+  PASS  L22 debrief: `echo "job output for rung23" | md5sum` really prints "-"
+  PASS  L22 debrief: `cat /etc/ladder_pass/rung23` really prints "Permission denied"
+  PASS  L22 docs: `man md5sum` exists in the lab
+  PASS  L22 docs: `man cut` exists in the lab
+  PASS  L22 docs: `man 5 crontab` exists in the lab
+  PASS  L22: the code found through the real mechanic is the level's code
+  PASS  L22: the page accepts it
+  PASS  L22: shows completed and the next level opens
+  PASS  L22: a wrong code is still refused after completion
+
+Level 23
+  PASS  L23: detail names the level, its official step and the terminal
+  PASS  L23: the terminal is a login as rung23
+  PASS  L23: rung24's password file exists but is denied to rung23
+  PASS  L23: rung24's home is denied
+  PASS  L23: own password file is readable and is the code earned at the previous level
+  PASS  L23: the cron file and the script are readable; the job runs as rung24 and runs files owned by rung23
+  PASS  L23: the drop folder is drwxrwx-wx root rung24
+  PASS  L23: the learner cannot list the drop folder
+  PASS  L23: rung24's code is denied to the learner
+  PASS  L23: the learner can create files in the drop folder
+  PASS  L23: and can test that a file is there (execute permission on the folder)
+  PASS  L23: cron ran the script as rung24 (code appeared after 60 s)
+  PASS  L23: all three files were removed after the job ran (the job deletes everything it looks at)
+  PASS  L23: the file without the execute bit did not run, and the script that wrote into the home failed (rung24 cannot write there)
+  PASS  L23: the output file belongs to rung24 (the job really ran as that user)
+  PASS  L23: a copy kept in the home survives while the original in the drop folder is gone
+  PASS  L23: the next code appears verbatim in 1 file(s) the learner can read (/tmp/w23/code)
+  PASS  L23 debrief: `ls /var/spool/rung24/foo` really prints "Permission denied"
+  PASS  L23 debrief: `cat /etc/ladder_pass/rung24` really prints "Permission denied"
+  PASS  L23 debrief: `cat > /var/spool/rung24/foo/get.sh` really waits for input (as the explanation says)
+  PASS  L23 docs: `man chmod` exists in the lab
+  PASS  L23 docs: `man bash` exists in the lab
+  PASS  L23: the code found through the real mechanic is the level's code
+  PASS  L23: the page accepts it
+  PASS  L23: shows completed and the next level opens
+  PASS  L23: a wrong code is still refused after completion
+
+Level 24
+  PASS  L24: detail names the level, its official step and the terminal
+  PASS  L24: the terminal is a login as rung24
+  PASS  L24: rung25's password file exists but is denied to rung24
+  PASS  L24: rung25's home is denied
+  PASS  L24: own password file is readable and is the code earned at the previous level
+  PASS  L24: the service prints a banner and refuses a malformed line
+  PASS  L24: seq without -w has no leading zeros, with -w it does
+  PASS  L24: the loop through one connection finds the pin and the code (0 s)
+  PASS  L24: all wrong pins get a refusal on the same connection (the number is below 10000 because it stops at the right pin)
+  PASS  L24: brace expansion with leading zeros works too
+  PASS  L24: both orders deliver the reply although many lines are still in flight (round 1)
+  PASS  L24: both orders deliver the reply although many lines are still in flight (round 2)
+  PASS  L24: both orders deliver the reply although many lines are still in flight (round 3)
+  PASS  L24: the service listens on 127.0.0.1:30002 only
+  PASS  L24: the next code appears verbatim in 0 file(s) the learner can read (none)
+  PASS  L24 debrief: `echo "wrongcode 0000" | nc localhost 30002` really waits for input (as the explanation says)
+  PASS  L24 debrief: `echo "wrongcode 0000" | nc localhost 30002` prints "Not accepted" before it waits
+  PASS  L24 docs: `man seq` exists in the lab
+  PASS  L24 docs: `man bash` exists in the lab
+  PASS  L24 docs: `man nc` exists in the lab
+  PASS  L24: the code found through the real mechanic is the level's code
+  PASS  L24: the page accepts it
+  PASS  L24: shows completed and the next level opens
+  PASS  L24: a wrong code is still refused after completion
+
+Level 25 is not built yet
+  FAIL  after level 24 the next level is unlocked but honestly "not built"
+  FAIL  opening it says not built (409), not a fake shell
+  PASS  replay 1: reset-all accepted
+  PASS  replay 1: new instance gives a new code for level 17
+  PASS  replay 1: level 17 is solvable on the fresh instance and yields the expected code
+  PASS  replay 1: level 17 accepted
+  PASS  replay 1: level 18 is solvable on the fresh instance and yields the expected code
+  PASS  replay 1: level 18 accepted
+  PASS  replay 1: level 19 is solvable on the fresh instance and yields the expected code
+  PASS  replay 1: level 19 accepted
+  PASS  replay 1: level 20 is solvable on the fresh instance and yields the expected code
+  PASS  replay 1: level 20 accepted
+  PASS  replay 1: level 21 is solvable on the fresh instance and yields the expected code
+  PASS  replay 1: level 21 accepted
+  PASS  replay 1: level 22 is solvable on the fresh instance and yields the expected code
+  PASS  replay 1: level 22 accepted
+  PASS  replay 1: level 23 is solvable on the fresh instance and yields the expected code
+  PASS  replay 1: level 23 accepted
+  PASS  replay 1: level 24 is solvable on the fresh instance and yields the expected code
+  PASS  replay 1: level 24 accepted
+  PASS  replay 2: reset-all accepted
+  PASS  replay 2: new instance gives a new code for level 17
+  PASS  replay 2: level 17 is solvable on the fresh instance and yields the expected code
+  PASS  replay 2: level 17 accepted
+  PASS  replay 2: level 18 is solvable on the fresh instance and yields the expected code
+  PASS  replay 2: level 18 accepted
+  PASS  replay 2: level 19 is solvable on the fresh instance and yields the expected code
+  PASS  replay 2: level 19 accepted
+  PASS  replay 2: level 20 is solvable on the fresh instance and yields the expected code
+  PASS  replay 2: level 20 accepted
+  PASS  replay 2: level 21 is solvable on the fresh instance and yields the expected code
+  PASS  replay 2: level 21 accepted
+  PASS  replay 2: level 22 is solvable on the fresh instance and yields the expected code
+  PASS  replay 2: level 22 accepted
+  PASS  replay 2: level 23 is solvable on the fresh instance and yields the expected code
+  PASS  replay 2: level 23 accepted
+  PASS  replay 2: level 24 is solvable on the fresh instance and yields the expected code
+  PASS  replay 2: level 24 accepted
+
+t12_batch3: 228 passed, 2 failed
+
+== 9. shell limit: the oldest detached shell makes room, attached shells stay, reset-all ends old shells
+== t14_sessions 
+(node:1235) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+  PASS  twelve shells (levels 0-11) can be open at once
+  PASS  with all twelve attached, a thirteenth is refused with an honest reason (nothing is taken away)
+  PASS  with room needed, the shell that has been detached longest (level 3) is let go and level 12 opens
+  PASS  the shell detached later (level 0) is still there: reattaching replays it
+  PASS  level 3's old shell really ended: a new one is started
+  PASS  reset-all accepted
+  PASS  after reset-all a shell for an old level is a new one, not the old shell reattached
+  PASS  and level 0 too
+
+t14_sessions: 8 passed, 0 failed
+
+== 10. original progression: batch 4 (levels 25-33), restricted login shells, Git over ssh with a server hook, the honest ending
+== t13_batch4 
+(node:1274) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+Level 25
+  PASS  L25: detail names the level, its official step and the terminal
+  PASS  L25: the terminal is a login as rung25
+  PASS  L25: rung26's password file exists but is denied to rung25
+  PASS  L25: rung26's home is denied
+  PASS  L25: own password file is readable and is the code earned at the previous level
+  PASS  L25: the login shell of rung26 is /usr/local/bin/showtext
+  PASS  L25: that shell is a readable script that runs more on a notice
+  PASS  L25: the private key belongs to rung25, mode 600, and is a valid ed25519 key
+  PASS  L25: without the key the server refuses (batch mode cannot type a password)
+  PASS  L25: in a tall terminal the notice fits, more ends and the session ends with it
+  PASS  L25: the editor's shell option gave a bash running as rung26
+  PASS  L25: SHELL still names the restricted login shell (so :shell alone would not have worked)
+  PASS  L25: back on the first prompt as rung25 afterwards
+  PASS  L25: alternative: `:r FILE` in the editor shows the file (the editor runs as rung26)
+  PASS  L25: alternative: `stty rows 5` also makes more wait
+  PASS  L25: the next code appears verbatim in 0 file(s) the learner can read (none)
+  PASS  L25 debrief: `ssh rung26@localhost` really waits for input (as the explanation says)
+  PASS  L25 debrief: `ssh -i rung26.sshkey rung26@localhost` really prints "Connection to localhost closed"
+  PASS  L25 debrief: `cat /etc/ladder_pass/rung26` really prints "Permission denied"
+  PASS  L25 docs: `man ssh` exists in the lab
+  PASS  L25 docs: `man more` exists in the lab
+  PASS  L25 docs: `man getent` exists in the lab
+  PASS  L25 docs: `man 5 shells` exists in the lab
+  PASS  L25 docs: `man vim` exists in the lab
+  PASS  L25: the code found through the real mechanic is the level's code
+  PASS  L25: the page accepts it
+  PASS  L25: shows completed and the next level opens
+  PASS  L25: a wrong code is still refused after completion
+
+Level 26
+  PASS  L26: detail names the level, its official step and the terminal
+  PASS  L26: in a tall terminal the real login shell shows its notice and the session ends (no bash was opened)
+  PASS  L26: the shell you reach is rung26, in its own home, entered through the restricted login shell
+  PASS  L26: rung27's password file exists but is denied
+  PASS  L26: rung27's home is denied
+  PASS  L26: own password file is readable and is the code earned at the previous level
+  PASS  L26: rung27-do is a setuid helper owned by rung27, group rung26 (4750)
+  PASS  L26: the home is not on a nosuid file system and no_new_privs is off
+  PASS  L26: the helper runs a command with euid rung27
+  PASS  L26: alternative `./rung27-do bash -p -c "cat /etc/ladder_pass/rung27"` prints the code
+  PASS  L26: alternative `./rung27-do head -n 1 /etc/ladder_pass/rung27` prints the code
+  PASS  L26: the next code appears verbatim in 0 file(s) the learner can read (none)
+  PASS  L26 debrief: `cat /etc/ladder_pass/rung27` really prints "Permission denied"
+  PASS  L26 debrief: `rung27-do cat /etc/ladder_pass/rung27` really prints "command not found"
+  PASS  L26 docs: `man more` exists in the lab
+  PASS  L26 docs: `man vim` exists in the lab
+  PASS  L26 docs: `man chmod` exists in the lab
+  PASS  L26: the code found through the real mechanic is the level's code
+  PASS  L26: the page accepts it
+  PASS  L26: shows completed and the next level opens
+  PASS  L26: a wrong code is still refused after completion
+
+Level 27
+  PASS  L27: detail names the level, its official step and the terminal
+  PASS  L27: the terminal is a login as bench
+  PASS  L27: rung28's password file exists but is denied to bench
+  PASS  L27: rung28's home is denied
+  PASS  L27: rung27's password file is denied to bench (the page hands the earned code out instead)
+  PASS  L27: the first connection asks about the host key before the password (known_hosts is empty on the workbench)
+  PASS  L27: the answer was saved to ~/.ssh/known_hosts
+  PASS  L27: the page hands out the password of git27 (the earned code of the previous level)
+  PASS  L27: the terminal is the workbench, labelled as the Git client
+  PASS  L27: the server side is closed to the client account
+  PASS  L27: a wrong password is refused by the real sshd and nothing is cloned
+  PASS  L27: no folder was created by the refused clone
+  PASS  L27: git ls-remote lists the server's branch without cloning (and shows no file contents)
+  PASS  L27: a plain ssh login to the git account is refused by git-shell
+  PASS  L27: the clone succeeds
+  PASS  L27: the readme in the clone holds the code; a CHANGELOG.md comes along
+  PASS  L27: the clone has one commit and remembers its origin
+  PASS  L27: the next code appears verbatim in 1 file(s) the learner can read (/home/bench/repo/README.md)
+  PASS  L27 debrief: `ssh git27@localhost` really waits for input (as the explanation says)
+  PASS  L27 debrief: `cat /home/git27/repo/README.md` really prints "Permission denied"
+  PASS  L27 docs: `man git-clone` exists in the lab
+  PASS  L27 docs: `man git-shell` exists in the lab
+  PASS  L27 docs: `man gittutorial` exists in the lab
+  PASS  L27: the code found through the real mechanic is the level's code
+  PASS  L27: the page accepts it
+  PASS  L27: shows completed and the next level opens
+  PASS  L27: a wrong code is still refused after completion
+
+Level 28
+  PASS  L28: detail names the level, its official step and the terminal
+  PASS  L28: the terminal is a login as bench
+  PASS  L28: rung29's password file exists but is denied to bench
+  PASS  L28: rung29's home is denied
+  PASS  L28: rung28's password file is denied to bench (the page hands the earned code out instead)
+  PASS  L28: the page hands out the password of git28 (the earned code of the previous level)
+  PASS  L28: the terminal is the workbench, labelled as the Git client
+  PASS  L28: the server side is closed to the client account
+  PASS  L28: a wrong password is refused by the real sshd and nothing is cloned
+  PASS  L28: no folder was created by the refused clone
+  PASS  L28: the clone succeeds
+  PASS  L28: the history has four commits
+  PASS  L28: the checked-out readme has the value replaced by xxxxxxxx and no code
+  PASS  L28: `git log -p` shows the code in the commit that added the login (and the line that replaced it)
+  PASS  L28: alternative `git show HEAD~2` shows the code
+  PASS  L28: alternative `git diff HEAD~3 HEAD~2` shows the code
+  PASS  L28: `git log -S` finds the commit that introduced the replacement text
+  PASS  L28: the next code appears verbatim in 0 file(s) the learner can read (none)
+  PASS  L28 debrief: `git log` really prints "not a git repository"
+  PASS  L28 docs: `man git-log` exists in the lab
+  PASS  L28 docs: `man git-show` exists in the lab
+  PASS  L28 docs: `man gitrevisions` exists in the lab
+  PASS  L28: the code found through the real mechanic is the level's code
+  PASS  L28: the page accepts it
+  PASS  L28: shows completed and the next level opens
+  PASS  L28: a wrong code is still refused after completion
+
+Level 29
+  PASS  L29: detail names the level, its official step and the terminal
+  PASS  L29: the terminal is a login as bench
+  PASS  L29: rung30's password file exists but is denied to bench
+  PASS  L29: rung30's home is denied
+  PASS  L29: rung29's password file is denied to bench (the page hands the earned code out instead)
+  PASS  L29: the page hands out the password of git29 (the earned code of the previous level)
+  PASS  L29: the terminal is the workbench, labelled as the Git client
+  PASS  L29: the server side is closed to the client account
+  PASS  L29: a wrong password is refused by the real sshd and nothing is cloned
+  PASS  L29: no folder was created by the refused clone
+  PASS  L29: the clone succeeds
+  PASS  L29: the default branch says nothing sensitive is kept on it
+  PASS  L29: `git branch` shows only the one local branch
+  PASS  L29: `git branch -a` shows the server's other branches (dev, docs, old-experiment)
+  PASS  L29: `git show origin/dev:README.md` prints the developer login with the code
+  PASS  L29: the abandoned branch holds a sample value that is not the code
+  PASS  L29: the commit message of the right branch names the developer login
+  PASS  L29: alternative: `git checkout dev` and cat prints the same code (and switching back removes it)
+  PASS  L29: back on master
+  PASS  L29: the next code appears verbatim in 0 file(s) the learner can read (none)
+  PASS  L29 debrief: `git branch` really prints "* master"
+  PASS  L29 debrief: `git checkout nosuchbranch` really prints "did not match any file"
+  PASS  L29 docs: `man git-branch` exists in the lab
+  PASS  L29 docs: `man git-checkout` exists in the lab
+  PASS  L29 docs: `man gitglossary` exists in the lab
+  PASS  L29: the code found through the real mechanic is the level's code
+  PASS  L29: the page accepts it
+  PASS  L29: shows completed and the next level opens
+  PASS  L29: a wrong code is still refused after completion
+
+Level 30
+  PASS  L30: detail names the level, its official step and the terminal
+  PASS  L30: the terminal is a login as bench
+  PASS  L30: rung31's password file exists but is denied to bench
+  PASS  L30: rung31's home is denied
+  PASS  L30: rung30's password file is denied to bench (the page hands the earned code out instead)
+  PASS  L30: the page hands out the password of git30 (the earned code of the previous level)
+  PASS  L30: the terminal is the workbench, labelled as the Git client
+  PASS  L30: the server side is closed to the client account
+  PASS  L30: a wrong password is refused by the real sshd and nothing is cloned
+  PASS  L30: no folder was created by the refused clone
+  PASS  L30: the clone succeeds
+  PASS  L30: `git tag` lists secret, v0.1 and v1.0
+  PASS  L30: secret is a tag object; v0.1 is a plain pointer to a commit; v1.0 is a tag object
+  PASS  L30: the tag object `secret` names a blob
+  PASS  L30: `git show secret` prints the tag and then the code
+  PASS  L30: `git show v1.0` shows an ordinary commit with no code
+  PASS  L30: the code is in no commit of any branch (a scan of all branches would miss it)
+  PASS  L30: alternative: `git tag -n` lists the tags with their messages
+  PASS  L30: alternative: `git for-each-ref` lists all three tag refs
+  PASS  L30: the next code appears verbatim in 0 file(s) the learner can read (none)
+  PASS  L30 debrief: `git show nosuchtag` really prints "unknown revision"
+  PASS  L30 debrief: `git log --oneline` really prints "Add the project readme"
+  PASS  L30 docs: `man git-tag` exists in the lab
+  PASS  L30 docs: `man git-show` exists in the lab
+  PASS  L30 docs: `man git-cat-file` exists in the lab
+  PASS  L30: the code found through the real mechanic is the level's code
+  PASS  L30: the page accepts it
+  PASS  L30: shows completed and the next level opens
+  PASS  L30: a wrong code is still refused after completion
+
+Level 31
+  PASS  L31: detail names the level, its official step and the terminal
+  PASS  L31: the terminal is a login as bench
+  PASS  L31: rung32's password file exists but is denied to bench
+  PASS  L31: rung32's home is denied
+  PASS  L31: rung31's password file is denied to bench (the page hands the earned code out instead)
+  PASS  L31: the page hands out the password of git31 (the earned code of the previous level)
+  PASS  L31: the terminal is the workbench, labelled as the Git client
+  PASS  L31: the server side is closed to the client account
+  PASS  L31: a wrong password is refused by the real sshd and nothing is cloned
+  PASS  L31: no folder was created by the refused clone
+  PASS  L31: clone for the mistake checks
+  PASS  L31: clone for the solution
+  PASS  L31: the readme names key.txt, the line to put in it and the branch; .gitignore ignores *.txt
+  PASS  L31: `git add key.txt` is refused because *.txt is ignored (and Git names -f)
+  PASS  L31: the first commit stops: Git does not know who you are
+  PASS  L31: a push with the wrong line is refused by the server hook, with its reason in remote: lines
+  PASS  L31: the hook looks at master only: the same commit pushed to another branch is refused
+  PASS  L31: the right push is accepted and the hook prints the code in a remote: line
+  PASS  L31: the solution clone has the starting commit plus two of mine
+  PASS  L31: alternative: removing the ignore rule lets a plain `git add` work
+  PASS  L31: alternative: -c user.name/-c user.email gives the identity for one command
+  PASS  L31: the next code appears verbatim in 0 file(s) the learner can read (none)
+  PASS  L31 debrief: `git add key.txt` really prints "ignored by one of your .gitignore files"
+  PASS  L31 debrief: `git commit -m test` really prints "Please tell me who you are"
+  PASS  L31 docs: `man git-push` exists in the lab
+  PASS  L31 docs: `man gitignore` exists in the lab
+  PASS  L31 docs: `man githooks` exists in the lab
+  PASS  L31 docs: `man git-config` exists in the lab
+  PASS  L31: the code found through the real mechanic is the level's code
+  PASS  L31: the page accepts it
+  PASS  L31: shows completed and the next level opens
+  PASS  L31: a wrong code is still refused after completion
+
+Level 32
+  PASS  L32: detail names the level, its official step and the terminal
+  PASS  L32: the terminal opened through the real login shell (its banner and prompt, no bash prompt)
+  PASS  L32: a lower-case command is turned into capitals and is not found
+  PASS  L32: reading the next code directly does not work (the path itself is changed)
+  PASS  L32: `$0` survives the conversion, expands to sh and gives a shell as rung33 (real and effective)
+  PASS  L32: the login shell is a setuid program owned by rung33 (group rung32, 4750)
+  PASS  L32: the passwd entry of rung32 names that program as its shell
+  PASS  L32: the level after the next stays closed (rung34's file is denied, or not there yet)
+  PASS  L32: the next code appears verbatim in 1 file(s) the learner can read (/etc/ladder_pass/rung33): its own password file, once the shell is rung33
+  PASS  L32 docs: `man bash` exists in the lab
+  PASS  L32 docs: `man chmod` exists in the lab
+  PASS  L32: the code found through the real mechanic is the level's code
+  PASS  L32: the page accepts it
+  PASS  L32: shows completed and the next level opens
+  PASS  L32: a wrong code is still refused after completion
+
+Level 33
+  PASS  L33: detail names the level, its official step and the terminal
+  PASS  L33: the terminal is a login as rung33
+  PASS  L33: rung34's password file exists but is denied to rung33
+  PASS  L33: rung34's home is denied
+  PASS  L33: own password file is readable and is the code earned at the previous level
+  PASS  L33: the page is labelled as the ending of the official chain (not a puzzle)
+  PASS  L33: the home holds ENDING.txt
+  PASS  L33: the note says level 34 does not exist, calls the code local, and says the capstone is not official
+  PASS  L33: the note carries the local completion code
+  PASS  L33: the next code appears verbatim in 1 file(s) the learner can read (/home/rung33/ENDING.txt)
+  PASS  L33 debrief: `cat README` really prints "No such file or directory"
+  PASS  L33 docs: `man ls` exists in the lab
+  PASS  L33: the code found through the real mechanic is the level's code
+  PASS  L33: the page accepts it
+  PASS  L33: shows completed and the next level is unlocked
+  PASS  L33: a wrong code is still refused after completion
+
+After the ending
+  PASS  after level 33 the next step is unlocked but honestly "not built" (the original capstone comes later)
+  PASS  opening it says not built (409), not a fake shell
+  PASS  replay: reset-all accepted
+  PASS  replay: a new instance gives a new code for level 25
+  PASS  replay: level 25 is solvable on the fresh instance and yields the expected code
+  PASS  replay: level 25 accepted
+  PASS  replay: level 26 is solvable on the fresh instance and yields the expected code
+  PASS  replay: level 26 accepted
+  PASS  replay: level 27 is solvable on the fresh instance and yields the expected code
+  PASS  replay: level 27 accepted
+  PASS  replay: level 28 is solvable on the fresh instance and yields the expected code
+  PASS  replay: level 28 accepted
+  PASS  replay: level 29 is solvable on the fresh instance and yields the expected code
+  PASS  replay: level 29 accepted
+  PASS  replay: level 30 is solvable on the fresh instance and yields the expected code
+  PASS  replay: level 30 accepted
+  PASS  replay: level 31 is solvable on the fresh instance and yields the expected code
+  PASS  replay: level 31 accepted
+  PASS  replay: level 32 is solvable on the fresh instance and yields the expected code
+  PASS  replay: level 32 accepted
+  PASS  replay: level 33 is solvable on the fresh instance and yields the expected code
+  PASS  replay: level 33 accepted
+
+t13_batch4: 245 passed, 0 failed
+
+==================================================
+RESULT: 1237 passed, 2 failed, 0 skipped
+  FAILED: t12_batch3: 2 failing
+log: test-results/run-20261211-070711.log

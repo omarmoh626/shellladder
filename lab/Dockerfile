@@ -30,13 +30,17 @@ RUN sed -i 's/\r$//' /tmp/create_users.sh && sh /tmp/create_users.sh && rm /tmp/
     && mkdir -p /etc/ladder_pass /etc/ssh/ladder_keys /var/lib/ladder /work /run/ladder /opt/ladder-selftest \
     && chmod 755 /etc/ladder_pass /etc/ssh/ladder_keys /work && chmod 700 /var/lib/ladder
 
-# A real OpenSSH server for the levels that need one, and the login shell level 26 is built around.
+# A real OpenSSH server for the levels that need one, and the login shells of levels 25-26 (a pager) and 32 (an uppercase
+# wrapper, installed by that level) as the passwd shells of rung26 and rung32.
 COPY etc/sshd_ladder.conf /etc/ssh/sshd_config.d/10-ladder.conf
 COPY etc/showtext /usr/local/bin/showtext
 RUN sed -i 's/\r$//' /etc/ssh/sshd_config.d/10-ladder.conf /usr/local/bin/showtext \
     && chmod 755 /usr/local/bin/showtext \
     && sed -E -i 's/^session[[:space:]]+required[[:space:]]+pam_loginuid.so/session optional pam_loginuid.so/' /etc/pam.d/sshd /etc/pam.d/cron \
     && sed -i '/pam_motd/d' /etc/pam.d/sshd \
+    && sed -E -i 's#^(rung26:([^:]*:){5})/bin/bash$#\1/usr/local/bin/showtext#; s#^(rung32:([^:]*:){5})/bin/bash$#\1/usr/local/bin/uppershell#' /etc/passwd \
+    && [ "$(getent passwd rung26 | awk -F: '{print $7}')" = /usr/local/bin/showtext ] \
+    && [ "$(getent passwd rung32 | awk -F: '{print $7}')" = /usr/local/bin/uppershell ] \
     && mkdir -p /run/sshd \
     && sshd -t
 

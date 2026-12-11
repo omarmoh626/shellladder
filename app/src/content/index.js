@@ -23,9 +23,18 @@ import L21 from './L21.js';
 import L22 from './L22.js';
 import L23 from './L23.js';
 import L24 from './L24.js';
+import L25 from './L25.js';
+import L26 from './L26.js';
+import L27 from './L27.js';
+import L28 from './L28.js';
+import L29 from './L29.js';
+import L30 from './L30.js';
+import L31 from './L31.js';
+import L32 from './L32.js';
+import L33 from './L33.js';
 
 // Only levels that are fully built are registered. Anything else is reported honestly as "not built yet".
-export const LEVELS = [L00, L01, L02, L03, L04, L05, L06, L07, L08, L09, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19, L20, L21, L22, L23, L24];
+export const LEVELS = [L00, L01, L02, L03, L04, L05, L06, L07, L08, L09, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19, L20, L21, L22, L23, L24, L25, L26, L27, L28, L29, L30, L31, L32, L33];
 export const BY_ID = new Map(LEVELS.map((l) => [l.id, l]));
 export const levelId = (n) => `L${String(n).padStart(2, '0')}`;
 export const levelNumber = (id) => (/^L\d\d$/.test(id) ? Number(id.slice(1)) : null);

@@ -271,10 +271,10 @@ await level(24, async (t) => {
   return code;
 }, { copies: 0 });
 
-console.log('\nLevel 25 is not built yet');
+console.log('\nAfter level 24 the next level is real');
 const st = (await c.get('/state')).json;
-check('after level 24 the next level is unlocked but honestly "not built"', st.pendingNext?.id === 'L25' && st.pendingNext.state === 'not-built');
-check('opening it says not built (409), not a fake shell', (await c.get('/levels/L25')).status === 409);
+check('after level 24 the next level (25) is unlocked and built', st.levels.find((l) => l.id === 'L25')?.state === 'available');
+check('opening it gives a real level page, not a "not built" answer', (await c.get('/levels/L25')).status === 200);
 
 // ---- replays on fresh instances (cron and services reconfigure; the one-line solutions still work)
 const SOLVE = {

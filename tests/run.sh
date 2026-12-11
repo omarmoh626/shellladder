@@ -196,6 +196,10 @@ echo; echo "== 9. shell limit: the oldest detached shell makes room, attached sh
 call POST /reset-all '{"confirm":"RESET ALL PROGRESS"}' >/dev/null; sleep 4
 suite t14_sessions
 
+echo; echo "== 10. original progression: batch 4 (levels 25-33), restricted login shells, Git over ssh with a server hook, the honest ending"
+call POST /reset-all '{"confirm":"RESET ALL PROGRESS"}' >/dev/null; sleep 4
+suite t13_batch4
+
 echo; echo "=================================================="
 echo "RESULT: $PASS passed, $FAIL failed, ${#SKIPPED[@]} skipped"
 for s in "${SKIPPED[@]:-}"; do [ -n "$s" ] && echo "  skipped: $s"; done

@@ -41,15 +41,15 @@ Official baseline read: **2026-12-11** (spec said 2026-12-10).
 | 22 → 23 | L22 | bandit23 | verified-official | batch 3: implemented | Same pattern; the output name is the md5 of a sentence that contains the user name, so the learner has to read the script and repeat the computation for rung23. |
 | 23 → 24 | L23 | bandit24 | verified-official | batch 3: implemented | A real cron job as rung24 runs every executable file in `/var/spool/rung24/foo` that is owned by rung23, then deletes it. The folder is `drwxrwx-wx root rung24`: the learner can add files but not list them. The job kills a script after 60 s. |
 | 24 → 25 | L24 | bandit25 | verified-official | batch 3: implemented | Service on 127.0.0.1:30002 (run by `ladsvc`): one line of `<code> <four digits>` per try, the connection stays open after a wrong try. The pin is random per instance. |
-| 25 → 26 | L25 | bandit26 | not-yet-read | todo (B) | restricted login shell, PTY resize |
-| 26 → 27 | L26 | bandit27 | not-yet-read | todo (B) | official-sparse expected |
-| 27 → 28 | L27 | bandit28 | not-yet-read | todo (B) | Git client/server |
-| 28 → 29 | L28 | bandit29 | not-yet-read | todo (B) | official-sparse expected |
-| 29 → 30 | L29 | bandit30 | not-yet-read | todo (B) | official-sparse expected |
-| 30 → 31 | L30 | bandit31 | not-yet-read | todo (B) | official-sparse expected |
-| 31 → 32 | L31 | bandit32 | not-yet-read | todo (B) | official-sparse expected |
-| 32 → 33 | L32 | bandit33 | not-yet-read | todo (B) | shell wrapper escape |
-| 33 → 34 | L33 | bandit34 | verified-official (ending) | milestone B | Official page states that level 34 does not exist. We keep that ending. |
+| 25 → 26 | L25 | bandit26 | verified-official | batch 4: implemented | `rung25` home holds `rung26.sshkey` (a real ed25519 key, owner rung25, group rung25, 0600). The account `rung26` logs in over the lab's real sshd, and its passwd shell is `/usr/local/bin/showtext`, which pipes a 9-line notice through `more` and then exits. In a tall terminal `more` finishes and the session ends. In a short one `more` waits, and the learner can press `v` (editor), set a shell in the editor and start it. |
+| 26 → 27 | L26 | bandit27 | official-sparse | batch 4: implemented | The terminal opens through the real login shell `showtext` (no bash is opened for it). The home holds `rung27-do`, a real setuid helper (4750, owner rung27, group rung26) like L19. Same escape as L25, then use the helper. |
+| 27 → 28 | L27 | bandit28 | official-sparse | batch 4: implemented | Git over the lab's real sshd. Terminal is the workbench `bench`; the learner clones `git27@localhost:repo` with the earned code as the password. The repository is a real bare repo under `/home/git27` (git-shell login, so no plain shell). The code is in the README. |
+| 28 → 29 | L28 | bandit29 | official-sparse | batch 4: implemented | Four real commits: the code is added in the second and replaced by `xxxxxxxx` in the fourth. `git log -p` or `git show <commit>` finds it. |
+| 29 → 30 | L29 | bandit30 | official-sparse | batch 4: implemented | Three real branches besides `master`: `docs`, `old-experiment` (a decoy code that is wrong) and `dev` (the real one). `git branch -a` lists them after the clone. |
+| 30 → 31 | L30 | bandit31 | official-sparse | batch 4: implemented | Real tags: `v0.1` (lightweight), `v1.0` (annotated) and `secret`, an annotated tag that points at a blob (not a commit) holding the code. `git tag` lists it; `git show secret` prints it. |
+| 31 → 32 | L31 | bandit32 | official-sparse | batch 4: implemented | The README asks for a push of `key.txt` (one fixed line) to `master`. `.gitignore` ignores `*.txt`, and Git does not know who the user is. A root-owned `pre-receive` hook checks the pushed commit and prints the code as a `remote:` line when the push is right; any other push is refused with a reason. |
+| 32 → 33 | L32 | bandit33 | verified-official | batch 4: implemented | `rung32`'s passwd shell is `/usr/local/bin/uppershell`, a real setuid program (4750, owner rung33, group rung32) that turns each typed line into capitals before running it. `$0` is not changed by that and expands to `sh`, which gives a shell as rung33. |
+| 33 → 34 | L33 | bandit34 | verified-official (ending) | batch 4: implemented | Official page states that level 34 does not exist. Kept: the level is a note page (`kind: ending`), `ENDING.txt` in the home holds a local completion code and says plainly that the capstone is original and not an official level. |
 | (original) | CAP | none | n/a | todo (D) | ORIGINAL capstone. Not an official Bandit level. |
 | (original) | E01–E12 | none | n/a | todo (D) | ORIGINAL extension missions. |
 
@@ -145,3 +145,26 @@ Official baseline read: **2026-12-11** (spec said 2026-12-10).
 - Cron timing: official jobs run each minute; so do these. Level 21 and 22 results exist from the first second (job run once at provisioning); level 23 needs up to about a minute.
 - Pin and ports are random per instance (30002 is fixed).
 
+## Batch 4 detail: 25 → 26 … 33 → 34 (L25–L33)
+
+**Official facts read 2026-12-11** (own-word summaries; no official wording or passwords copied; several of these pages are very short)
+- Page `bandit26` (25 → 26): the next account does not use bash as its login shell. Find out what it uses, then work out how to get out of it. The page warns that a particular Windows terminal can break the intended route.
+- Page `bandit27` (26 → 27): carry on from the shell you reached and fetch the next password (almost no detail).
+- Pages `bandit28` to `bandit32` (27 → 28 … 31 → 32): a Git repository on the game server, reached over ssh as the previous level's `-git` account with the same password as the level account. Clone it from your own machine and look for the password (almost no detail about what is inside).
+- Page `bandit33` (32 → 33): after all this Git, another escape from a restricted shell.
+- Page `bandit34` (33 → 34): says level 34 does not exist yet.
+
+**Local implementation**
+- L25 and L26 use the real passwd shell. `labd.py` starts a terminal with `execve(pw_shell, ["-" + basename])`, so the learner reaches `showtext` exactly as a login would. `/etc/passwd` is rewritten in the lab Dockerfile (with a `getent` assertion) for `rung26`, so a `chsh`-style change is not needed.
+- L25 is a real `ssh` login to `rung26@localhost` with the key. `more` only pages when the text does not fit the terminal, so the page tells the learner to make the window small (the existing Height selector offers "Tiny") before logging in. `more` v (editor), `:set shell=...` and `:shell` in the editor are the real route. Alternatives also tested: `:r` to read the next password file straight into the editor, and `stty rows 5` before the login.
+- Exception to "level files live under the level's home": `/home/rung26/text.txt` is written with `sys_write`, because the real login shell of rung26 reads it from there and rung25 cannot write into another home.
+- L26 terminal opens through the same shell, so a tall window ends the session at once; the page explains this and offers "Start a new shell". The setuid helper `rung27-do` is built from the same C source as L19's.
+- L27–L31 give the learner the workbench account `bench` as client. Each level has a real git account `gitNN` (UID 11100+N, login shell `git-shell`) on the lab's sshd, with a bare repository at `/home/gitNN/repo`. The account's password is the code earned at the previous level (shown on the page, as in L18). The repository is rebuilt at every provisioning from a scratch dir (`gitkit.py`), then cloned to the final path, so the working copies are never left behind.
+- L31's server hook is root-owned and not writable by the git account, so a learner cannot change it. The hook accepts the push only for `master` and the expected file content, and reports the next code in `remote:` lines. This is my design; the official page does not say what the server does.
+- L32: `uppershell` is a setuid program that reads lines, uppercases them and runs the result through `/bin/sh`. `$0` is a shell variable, so uppercasing the name of a command does not touch it.
+- L33 is labelled as the official ending. It writes the honest note to `ENDING.txt`. The original 34th mission is a separate capstone (milestone D) with its own label.
+
+**Known differences**
+- Official hosts differ (remote game server, port 2220 for git). Here everything is on the lab's loopback address and port 22.
+- The repositories' contents are my design (the official pages do not describe them).
+- The pager-sized window trick is a local UI helper for L25/L26; the official game relies on the learner's own terminal size.

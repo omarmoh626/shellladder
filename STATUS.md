@@ -1,16 +1,16 @@
 # STATUS
 
 States: `todo` · `implemented` · `tested-passed` · `tested-failed` · `blocked`.
-Last updated: 2026-12-11, after **Milestone B batch 3** (levels 17–24).
+Last updated: 2026-12-11, after **Milestone B batch 4** (levels 25–33; Milestone B functionally complete).
 
 Where tests ran: Linux 6.18 cloud sandbox (Ubuntu 24.04), Docker Engine 29.9.3 (cgroup v1), Compose v5.7.1, Node 22, Chromium via Playwright. **No Windows machine was available.** Every Windows item is `todo` (unrun).
-Evidence: `docs/evidence/batch3-acceptance-run.log` (full run `tests/run.sh` with batches 1–3: **984 passed, 2 failed**; the 2 failures are two stale `t11` expectations that still said "level 17 is not built", corrected afterwards; see the batch 3 section for the re-runs), `docs/evidence/batch1-acceptance-run.log` (full run, **518 passed, 0 failed**: A closure + batch 1), `docs/evidence/milestone-A-acceptance-run.log` (earlier A-only run, 298 passed), `docs/evidence/preflight-sandbox-linux.txt`.
+Evidence: `docs/evidence/batch4-acceptance-run.log` (full run `tests/run.sh` with batches 1–4: **1237 passed, 2 failed**; the 2 failures are two stale `t12` expectations that still said "level 25 is not built", corrected afterwards; see the batch 4 section), `docs/evidence/batch3-acceptance-run.log` (full run with batches 1–3: 984 passed, 2 failed, both stale `t11` expectations, corrected), `docs/evidence/batch1-acceptance-run.log` (full run, **518 passed, 0 failed**: A closure + batch 1), `docs/evidence/milestone-A-acceptance-run.log` (earlier A-only run, 298 passed), `docs/evidence/preflight-sandbox-linux.txt`.
 
 ## Milestones
 | ID | Name | State |
 |----|------|-------|
 | A | Runtime + thin slice (launcher, 1 real level, validation, persistence, reset, reconnect) | **tested-passed on Linux/Docker**; Windows parts unrun |
-| B | Original progression (levels 1–32 + honest ending L33) | **in progress**: batches 1 (L01–L08), 2 (L09–L16) and 3 (L17–L24) tested-passed; batch 4 todo |
+| B | Original progression (levels 1–32 + honest ending L33) | **tested-passed on Linux/Docker**: batches 1 (L01–L08), 2 (L09–L16), 3 (L17–L24) and 4 (L25–L33); Windows parts unrun |
 | C | Learning support (Guided/Challenge, bridges, paper cards, replay, variations, review, backup/restore CLI) | todo |
 | D | Practical expansion (E01–E12 + capstone) | todo |
 | E | Final validation (full suite, packaging, Windows/browser smoke) | todo |
@@ -24,8 +24,10 @@ Index N = the level you stand in; its code unlocks N+1. L33 is the official endi
 | L01–L08 | tested-passed | batch 1. Official pages bandit2–bandit9 read 2026-12-11 (see `LEVEL_MAPPING.md`). Each solved through the real mechanic from its own UID in a real PTY; debrief "common mistakes" run for real; two fresh-instance replays after `reset-all` |
 | L09–L16 | tested-passed | batch 2. Official pages bandit10–bandit17 read 2026-12-11. `t11_batch2` (218 checks): real strings/base64/ROT13/nested-archive work, a real key login against the real sshd (L13, L16), real TCP and TLS services (L14–L16), `nmap` port scan, two fresh-instance replays. Debrief "common mistakes" and alternatives were run for real and several were corrected |
 | L17–L24 | tested-passed | batch 3. Official pages bandit18–bandit25 read 2026-12-11. `t12_batch3` (230 checks): `diff`; a real `ssh` login that logs you out again (from the workbench account); two real setuid helpers (one needs two terminals); three real cron jobs (waiting for cron to fire); a pin service brute-forced over one connection; two fresh-instance replays |
-| L25–L32 | todo | batch 4. The next unbuilt level unlocks but is shown as "not built yet" (API 409), never as a fake shell |
-| L33 | todo | official ending: page states level 34 does not exist |
+| L25–L26 | tested-passed | batch 4. Official pages bandit26–bandit27 read 2026-12-11 (bandit27 is almost empty). `t13_batch4`: a real `ssh` key login to `rung26`, whose passwd shell is `showtext` (`more`); the escape through `more`, the editor and a shell tested in a short terminal, plus two alternatives; L26 entered through the same real login shell, then a real setuid helper |
+| L27–L31 | tested-passed | batch 4. Official pages bandit28–bandit32 read 2026-12-11 (all sparse; repository contents are my design). Real git accounts on the real sshd (git-shell), real clones from the workbench, history/branch/tag search, and a root-owned `pre-receive` hook for the push level |
+| L32 | tested-passed | batch 4. Real setuid login shell `uppershell`; `$0` escape |
+| L33 | tested-passed | official ending: page states level 34 does not exist. Shown as an ending note with a local completion code; the next level (the original capstone) is milestone D |
 | E01–E12 | todo | milestone D |
 | CAP | todo | original capstone, milestone D |
 
@@ -121,8 +123,16 @@ Index N = the level you stand in; its code unlocks N+1. L33 is the official endi
 - Verified, not assumed: `ssh -t host /bin/sh` and `bash --norc` skip the L18 trap; a non-interactive `ssh host cmd` does not read the appended `.bashrc` lines (the skeleton file returns early); `bash` drops the effective user unless `-p`; cron really fires (modification time moves within a minute); `man` pages named by levels 17–24 exist in the lab.
 - Run record: `t14_sessions` 8/8, `t11_batch2` 237/238 (the `R` case above), `t12_batch3` 230/230, all on the final batch-3 images. The full `tests/run.sh` (984 passed, 2 failed: the stale t11 expectations) ran just before the session-limit fix; a full run after batch 4 is the definitive one.
 
+## Milestone B, batch 4 (L25–L33): what was built, what testing changed
+- Levels: L25 real ssh key login to `rung26` (passwd shell `showtext` = `more`); L26 opens through that real login shell, then a setuid helper; L27–L31 five Git levels (real git accounts with `git-shell` on the lab's sshd, clones from the `bench` workbench; contents: README, history, branches, tags, and a push to a root-owned `pre-receive` hook); L32 `uppershell` login shell (setuid, 4750); L33 the honest ending.
+- Lab: `gitkit.py` builds the repositories; the Dockerfile rewrites the passwd shells of `rung26` and `rung32` (checked with `getent` at build time); `uppershell` is installed setuid on the image file system.
+- Run record: `t13_batch4` first run found real problems that are fixed: the pager's `ESC =` / `ESC >` sequences leaked into captured output (the test's `stripAnsi` now removes them); a wrapped debrief line broke a text comparison (content wording shortened); git bodies left the shell inside a repository, so a later `git log` opened a pager; `man 5 passwd` is not installed in the lab image (docs now name `man getent` and `man 5 shells`). Final run on the final images: **245 passed, 0 failed**, including one fresh-instance replay of L25–L33 after `reset-all`.
+- Documented exception: `/home/rung26/text.txt` is written by the agent with `sys_write`, because the real login shell of rung26 reads it from its own home and rung25 cannot write there. See `LEVEL_MAPPING.md`.
+- Full acceptance run `tests/run.sh` with batches 1–4 (`docs/evidence/batch4-acceptance-run.log`, 2026-12-11): **1237 passed, 2 failed, 0 skipped**. Per suite: t01 51, t02 48 (+48 replay), t03 27, t04 26, t06 20, t05 3/8/3, browser smoke (all passed), t10 186, t11 238 (the L15 `RENEGOTIATING` case fixed earlier now passes), t12 228 passed + **2 failed**, t14 8, t13 245. The 2 failures were the two checks in `t12_batch3` that said "level 25 is not built yet": true when written, false now that level 25 exists. They were replaced by "level 25 is unlocked and opens"; that fix has been made but `t12` has not been re-run on its own yet (a targeted re-run is part of the next batch's checks).
+- Not covered by this run: Windows, offline start, resource stress, browsers other than Chromium.
+
 ## Morning summary (kept current; read this first)
-- **Done and tested on Linux/Docker:** Milestone A closure, Milestone B batches 1–3 (L00–L24). Full `tests/run.sh` with batches 1–3: 984 passed, 2 failed (stale expectations, corrected); later targeted re-runs: `t14` 8/8, `t11` 237/238, `t12` 230/230.
+- **Done and tested on Linux/Docker:** Milestone A closure, Milestone B batches 1–4 (L00–L33). `t13_batch4` 245 passed, 0 failed. Full `tests/run.sh` with batches 1–4: 1237 passed, 2 failed (stale `t12` expectations, corrected, targeted re-run still to do).
 - **Committed:** see `git log` (one commit per tested batch).
-- **Next:** batch 4 (L25–L33): restricted login shell and pager escape, setuid helper, five Git levels with a real server hook, the uppercase shell, and the honest ending.
+- **Next:** Milestone C (Guided/Challenge presentation, bridges, paper reflection cards, topic variations, review schedule, backup/restore, DB migration test), then Milestone D (E01–E12 and the original capstone).
 - **Unrun/unknown:** everything Windows; offline start; resource stress; browsers other than Chromium.
