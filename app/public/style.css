@@ -15,7 +15,7 @@ a, button, select, input, summary { font: inherit; }
 .top .sub { margin: 0; font-size: .85rem; color: #c8d3df; }
 .layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 1rem; padding: 1rem 1.25rem; align-items: start; }
 @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
-.nav { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: .5rem; position: sticky; top: .5rem; }
+.nav { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: .5rem; position: sticky; top: .5rem; max-height: calc(100vh - 1rem); overflow-y: auto; }
 .nav h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: .5rem .5rem .25rem; }
 .nav ul { list-style: none; margin: 0; padding: 0; }
 .nav button.lvl { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: .5rem; text-align: left; background: none; border: 1px solid transparent; border-radius: 6px; padding: .45rem .5rem; cursor: pointer; color: var(--ink); }
@@ -111,3 +111,5 @@ textarea.err-in { width: 100%; min-height: 4.5rem; font-family: var(--mono); }
 .review-item { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .35rem 0; }
 .flagline { color: var(--muted); font-size: .9rem; }
 input[type=number] { width: 5rem; }
+.nav details.side-nav { margin-top: .5rem; border-top: 1px solid var(--line); padding-top: .25rem; }
+.nav details.side-nav summary { cursor: pointer; font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); padding: .4rem .5rem; }

@@ -29,6 +29,8 @@ Behind a TLS-inspecting proxy: `EXTRA_CA_FILE=/path/ca.crt BUILD_ARGS="--build-a
 | `t15_learning` | API + PTY | Guided/Challenge shape only the presentation; paper cards; "Explain this error" against real command output; retry with explanations hidden; honest record; review schedule |
 | `t16_migration` | throw-away databases under /tmp | a version-1 database is migrated after a backup, a failed migration rolls back, a newer database is refused untouched |
 | `browser_learning.cjs` | Chromium via Playwright | the same features in the page, including that pasted markup stays text |
+| `t17_bridges` | real PTY as `prac00`…`prac08`, real sshd, real TCP, real git | the nine practice exercises are solved through their real mechanics; every claim in a debrief (error text, alternatives, wrong approaches) is run; code never appears in a file the learner can read when it should not; a retry and a fresh instance after `reset-all` work |
+| `browser_missions.cjs` | Chromium via Playwright | the optional navigation section (keyboard, stays open across refresh), sandbox without a code box, a practice exercise from terminal to submit, two terminals for P06 |
 
 Tests check outcomes (what a shell prints, what a file's mode is, what an HTTP status is), not how the code is written.
 

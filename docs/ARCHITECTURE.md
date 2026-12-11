@@ -25,6 +25,20 @@ The control socket lives on a shared volume. Its directory is `root:11900` mode 
 Frames: `type(1) | length(4, big-endian) | payload`. Types: DATA 0, RESIZE 1, EXIT 2, CTRL 3, REQ 4.
 Operations: `hello`, `provision`, `scope`, `reset`, `health`, `kill`, `attach`. There is no operation that runs a command supplied by the caller. `attach` only starts the login shell of the level's own user.
 
+## Optional missions (milestone C and D)
+
+Besides the ladder, the lab hosts missions that are not part of the official chain. They use the same machinery (module in `lab/agent/levels/`, content in `app/src/content/`, same fixed operations) and a numbering that cannot collide with the ladder:
+
+| Mission ids | Lab number | Account (uid/gid) | Notes |
+|---|---|---|---|
+| `L00`–`L33` | 0–33 | `rung00`–`rung33` (11000+N); `rung34` reserved for the capstone | the ladder |
+| `P00`–`P08` practice | 100+k | `prac00`–`prac08` (11200+k); `prac05t` (11250) is the SSH target of P05 | open from the start; modules `levels/m10k.py` |
+| `V01`–`V06` variations | 200+k | `var01`–`var06` (11300+k); `var03t`, `var04t`, `var05t` (11350–11352) are SSH targets | open when the levels they practise are done |
+
+What differs from a ladder level: a practice or variation mission has no "next" account and hands out no ladder credential. It is given two derived values per seed, `own` (the account password) and `answer` (what the learner submits): `derive('side-own' | 'side-answer', number, instance)`. The instance is `epoch*1000 + seed counter`, so a new seed changes the data without touching ladder credentials, and `reset-all` changes everything. The expected-denial health checks of these accounts use `rung01` as the stand-in for ladder data: a practice account must not read it.
+
+`sshd` allows only `rung* bench git* prac05t var03t var04t var05t` to log in. The service host `portsvc.py` gained one listener kind, `callback` (P06): it reads one port number and connects back to that port on 127.0.0.1 to send a fixed line; it refuses ports below 1024 and its own port. P02's `noisy` is a setuid helper (owner `ladsvc`, group `prac02`, mode 4750, on the image file system like the other helpers) whose only job is to print.
+
 ## Credentials
 
 `derive(purpose, level, instance) = base62(HMAC-SHA256(master_key, "ladder/v1/<purpose>/<level>/<instance>"))`, 32 characters. The master key is generated on first start into the `data` volume (mode 0600, uid 11900). The lab never receives it. The app pushes the values a level needs (`own` password, `next` code) when it provisions that level. They are sent over the socket and written by the agent; `chpasswd` receives them on stdin only. No secret appears in argv or in a process environment (tested by sampling `/proc` and `ps` as another UID while provisioning and resetting).

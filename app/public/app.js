@@ -179,6 +179,7 @@ class TermPane {
 }
 
 // ------------------------------------------------------------ rendering
+const sideOpen = new Set();   // which optional sections the learner opened (kept across the periodic refresh)
 function renderNav() {
   const nav = clear($('level-nav'));
   nav.append(el('h2', { text: 'Levels' }));
@@ -194,7 +195,29 @@ function renderNav() {
     ul.append(el('li', {}, el('button', { class: 'lvl', type: 'button', disabled: true, title: 'Unlocked, but not built yet' },
       el('span', { text: `Level ${Number(overview.pendingNext.id.slice(1))}` }), el('span', { class: 'badge', text: 'unlocked · not built yet' }))));
   }
-  nav.append(ul, el('p', { class: 'note', text: overview.roadmap || '' }));
+  nav.append(ul);
+  const side = (title, note, list, id) => {
+    if (!list?.length) return;
+    const d = el('details', { class: 'side-nav', id });
+    if (sideOpen.has(id) || list.some((l) => l.id === current?.id)) d.open = true;
+    d.addEventListener('toggle', () => { if (d.open) sideOpen.add(id); else sideOpen.delete(id); });
+    const sul = el('ul');
+    for (const l of list) {
+      const st = { completed: 'done', available: 'open', locked: 'locked' }[l.state] || l.state;
+      const extra = l.seeds?.count ? ` · ${l.seeds.count} data set${l.seeds.count === 1 ? '' : 's'} solved` : '';
+      sul.append(el('li', {}, el('button', {
+        class: 'lvl', type: 'button', 'aria-current': current?.id === l.id ? 'true' : 'false', disabled: l.state === 'locked',
+        title: l.state === 'locked' ? (l.unlockNote || 'Locked') : '',
+        onclick: () => openLevel(l.id),
+      }, el('span', { text: `${l.label}  ${l.title}` }),
+        el('span', { class: 'badge', text: (l.kind === 'sandbox' ? 'open' : st) + extra }))));
+    }
+    d.append(el('summary', { text: title }), el('p', { class: 'note', text: note }), sul);
+    nav.append(d);
+  };
+  side('Practice (optional)', 'Not part of the official levels. Small exercises that prepare you for what comes next. Nothing is required.', overview.practice, 'nav-practice');
+  side('Variations (optional)', 'The same skill with different data. Each one opens when you finish the levels it practises.', overview.variations, 'nav-variations');
+  nav.append(el('p', { class: 'note', text: overview.roadmap || '' }));
 }
 
 function listBlock(title, items, mono) {
@@ -206,9 +229,10 @@ function renderMission() {
   const m = clear($('mission'));
   const c = current;
   o.append(...[
-    el('h2', { id: 'mission-title' }, `Level ${c.number}: ${c.title}`,
-      el('span', { class: 'badge', text: `Recreates official ${c.official}` })),
+    el('h2', { id: 'mission-title' }, `${c.label}: ${c.title}`,
+      el('span', { class: 'badge', text: c.badge })),
     el('p', {}, rich(c.objective)),
+    c.ideas ? el('div', {}, el('h3', { text: 'Questions you could answer with this data' }), el('ul', {}, c.ideas.map((i) => el('li', {}, rich(i))))) : null,
     el('div', { class: 'ctx', 'aria-label': 'Where you are' },
       el('span', {}, el('b', { text: 'Host ' }), el('code', { text: c.context.host })),
       el('span', {}, el('b', { text: 'User ' }), el('code', { text: c.context.user })),
@@ -222,23 +246,30 @@ function renderMission() {
       el('button', { type: 'button', text: 'Cancel the retry', onclick: onCancelRetry })) : null,
   ].filter(Boolean));   // native append() would print a null as the text "null"
   m.append(studyBlock(c));
-  // hints: only ones already revealed are ever sent by the server
-  const hintsList = el('ol', { class: 'hints', id: 'hints-list', 'aria-label': 'Revealed hints' });
-  const hintBtn = el('button', { type: 'button', id: 'hint-btn', onclick: onHint });
-  m.append(el('h3', { text: 'Hints' }), hintsList, el('div', { class: 'row' }, hintBtn,
-    el('span', { class: 'hint-line', text: 'Hints cost nothing. They are revealed one at a time.' })));
-  updateHintBtn();
-  // submit
-  const input = el('input', { type: 'text', id: 'flag-input', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Access code for the next level', placeholder: 'Paste the access code' });
-  const form = el('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); onSubmit(input.value); } },
-    input, el('button', { class: 'primary', type: 'submit', text: 'Check code' }));
-  m.append(el('h3', { text: 'Submit the code' }), form, el('div', { id: 'submit-result', role: 'status', 'aria-live': 'polite' }));
-  m.append(recordLine(c), explainBlock(), investigationBlock());
+  if (c.hasSubmit) {
+    // hints: only ones already revealed are ever sent by the server
+    const hintsList = el('ol', { class: 'hints', id: 'hints-list', 'aria-label': 'Revealed hints' });
+    const hintBtn = el('button', { type: 'button', id: 'hint-btn', onclick: onHint });
+    m.append(el('h3', { text: 'Hints' }), hintsList, el('div', { class: 'row' }, hintBtn,
+      el('span', { class: 'hint-line', text: 'Hints cost nothing. They are revealed one at a time.' })));
+    updateHintBtn();
+    // submit
+    const ladder = c.id.startsWith('L');
+    const input = el('input', { type: 'text', id: 'flag-input', autocomplete: 'off', spellcheck: 'false',
+      'aria-label': ladder ? 'Access code for the next level' : 'Confirmation code', placeholder: ladder ? 'Paste the access code' : 'Paste the confirmation code' });
+    const form = el('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); onSubmit(input.value); } },
+      input, el('button', { class: 'primary', type: 'submit', text: 'Check code' }));
+    m.append(el('h3', { text: 'Submit the code' }), form, el('div', { id: 'submit-result', role: 'status', 'aria-live': 'polite' }));
+    m.append(recordLine(c));
+  } else {
+    m.append(el('div', { id: 'submit-result', role: 'status', 'aria-live': 'polite' }));
+  }
+  m.append(explainBlock(), investigationBlock());
   // actions
   m.append(el('h3', { text: 'Lab tools' }), el('div', { class: 'row' },
     el('button', { type: 'button', text: 'Check lab health', onclick: onHealth }),
     el('button', { type: 'button', text: 'Reset this level', onclick: onReset }),
-    el('button', { type: 'button', text: 'Show the solution…', onclick: onSolution })));
+    c.hasSubmit ? el('button', { type: 'button', text: 'Show the solution…', onclick: onSolution }) : null));
   renderAfter();
 }
 
@@ -330,10 +361,10 @@ function updateHintBtn(focusLast = false) {
 
 function renderAfter() {
   const a = $('after'); const c = current;
-  if ((!c.progress.completed && !c.progress.solutionRevealed) || c.presentation.retrying) { a.hidden = true; clear(a); return; }   // a retry keeps the explanations closed
+  if (!c.hasSubmit || (!c.progress.completed && !c.progress.solutionRevealed) || c.presentation.retrying) { a.hidden = true; clear(a); return; }   // a retry keeps the explanations closed
   api(`/levels/${c.id}/debrief`).then(({ debrief: d }) => {
     clear(a); a.hidden = false;
-    a.append(el('h2', { id: 'after-title', text: `What Level ${c.number} taught` }), el('p', {}, rich(d.why)));
+    a.append(el('h2', { id: 'after-title', text: `What ${c.label} taught` }), el('p', {}, rich(d.why)));
     a.append(el('h3', { text: 'Parts of the command' }), el('table', { class: 'kv' }, d.breakdown.map((r) => el('tr', {}, el('th', {}, el('code', { text: r.part })), el('td', {}, rich(r.meaning))))));
     a.append(el('h3', { text: 'Common mistakes and what the error means' }), el('table', { class: 'kv' },
       d.mistakes.map((r) => el('tr', {}, el('th', {}, el('code', { text: r.attempt })), el('td', {}, el('code', { text: r.error }), el('br'), rich(r.meaning))))));
@@ -344,7 +375,14 @@ function renderAfter() {
     a.append(el('h3', { text: 'Reflection card for paper' }), el('p', { class: 'hint-line', text: 'Copy it onto paper and fill in the blanks yourself. The page keeps nothing you write.' }), card,
       el('div', { class: 'row' }, copyButton('Copy the card', () => card.textContent)));
     api(`/levels/${c.id}/card`).then((r) => { card.textContent = r.text; }).catch((e) => { card.textContent = e.message; });
-    if (c.progress.completed) {
+    if (c.progress.completed && c.hasNewSeed) {
+      const s = c.progress.seeds || { count: 0, withoutHelp: 0 };
+      a.append(el('h3', { text: 'Same skill, new data' }),
+        el('p', { id: 'seed-line', text: `Data sets solved so far: ${s.count}, of which ${s.withoutHelp} with no in-app help and no outside help. This counts what happened; it does not measure what you understand.` }),
+        el('div', { class: 'row' }, el('button', { type: 'button', id: 'new-seed', text: 'Give me new data…', onclick: onNewSeed })),
+        el('p', { class: 'hint-line', text: 'The task is the same; the files, names and codes are different. Your earlier results stay in your record.' }));
+    }
+    if (c.progress.completed && c.hasRetry) {
       a.append(el('h3', { text: 'Try it again' }),
         el('p', { text: 'A retry puts this level back to its start and hides the explanations until you finish. What you have already earned stays. Pick how strictly you want to practise:' }),
         el('div', { class: 'row' },
@@ -378,6 +416,7 @@ async function onSubmit(value) {
     if (r.correct) {
       if (r.next && !r.next.built) box.append(el('div', { class: 'result info', text: `Level ${Number(r.next.id.slice(1))} is now unlocked, but it is not built yet. It arrives in a later milestone.` }));
       current.progress = r.progress;
+      $('record-line')?.replaceWith(recordLine(current));     // it said "not solved yet" until now
       if (r.retryCompleted) { await reloadDetail(); flash(r.message, 'ok'); } else renderAfter();
       await refreshOverview(); loadReview();
     }
@@ -404,6 +443,19 @@ async function onRetry(style) {
     } },
   ]);
 }
+async function onNewSeed() {
+  showDialog('Start again with new data?', [
+    el('p', { text: 'The files for this variation are recreated with different data and a different code. Shells and processes of this mission end.' }),
+    el('p', { text: 'The result you already have stays in your record. The explanations stay closed until you submit the new code.' })], [
+    { label: 'Not now' },
+    { label: 'Give me new data', primary: true, run: async () => {
+      try {
+        await api(`/levels/${current.id}/new-seed`, { method: 'POST', body: { confirm: true } });
+        await reloadDetail(); await refreshOverview(); panes.forEach((p) => p.connect());
+      } catch (e) { flash(e.message, 'bad'); }
+    } },
+  ]);
+}
 async function onCancelRetry() {
   try { await api(`/levels/${current.id}/retry`, { method: 'POST', body: { cancel: true } }); await reloadDetail(); } catch (e) { flash(e.message, 'bad'); }
 }
@@ -419,7 +471,7 @@ async function loadReview() {
     el('p', { class: 'hint-line', text: 'These levels were solved a while ago. Going back to them is optional. This is a practical reminder, not a measure of anything.' }));
   for (const d of r.due) {
     box.append(el('div', { class: 'review-item' },
-      el('span', { text: `Level ${d.number}: ${d.title} (solved ${d.afterDays}+ days ago)` }),
+      el('span', { text: `${d.label}: ${d.title} (solved ${d.afterDays}+ days ago)` }),
       el('button', { type: 'button', text: 'Open it', onclick: () => openLevel(d.id) }),
       el('button', { type: 'button', text: 'I looked at it again', onclick: async () => { await api(`/review/${d.id}/done`, { method: 'POST', body: {} }); loadReview(); } })));
   }
@@ -560,8 +612,8 @@ async function loadRecord() {
     const t = clear($('record-table'));
     t.append(el('tr', {}, ['Level', 'Solved', 'Hints', 'Solution', 'Retries (no help)', 'Outside help'].map((h) => el('th', { text: h }))));
     for (const l of r.levels) {
-      t.append(el('tr', {}, el('td', { text: `${l.number} ${l.title}` }), el('td', { text: l.completed ? 'yes' : 'no' }), el('td', { text: String(l.hintsUsed) }),
-        el('td', { text: l.solutionRevealed ? 'revealed' : '-' }), el('td', { text: `${l.retries.count} (${l.retries.withoutHelp})` }), el('td', { text: l.outsideHelp ? 'self-reported' : '-' })));
+      t.append(el('tr', {}, el('td', { text: `${l.label} ${l.title}` }), el('td', { text: l.completed ? 'yes' : 'no' }), el('td', { text: String(l.hintsUsed) }),
+        el('td', { text: l.solutionRevealed ? 'revealed' : '-' }), el('td', { text: l.seeds ? `${l.seeds.count} data set${l.seeds.count === 1 ? '' : 's'} (${l.seeds.withoutHelp} no help)` : `${l.retries.count} (${l.retries.withoutHelp})` }), el('td', { text: l.outsideHelp ? 'self-reported' : '-' })));
     }
   } catch (e) { $('record-note').textContent = e.message; }
 }

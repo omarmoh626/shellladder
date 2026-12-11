@@ -38,3 +38,23 @@ When you open the app, levels solved at least 1, 3 and 7 days ago (adjustable, 0
 ## Database versions
 
 Progress lives in SQLite. When a new version of the app needs a different table layout, the database is copied to `/data/backups` (as `…pre-migrate-vN…`) before anything changes. A failed migration is rolled back; a database written by a newer version is refused and left untouched.
+
+## Practice exercises (optional, P00–P08)
+
+Nine small exercises sit in a separate "Practice (optional)" section of the navigation. They are original (not part of the official chain), open from the start, and never unlock or complete a ladder level. Each one prepares for something a later level asks of you. Each runs from its own account (`prac00`…`prac08`) with real tools.
+
+| ID | Skill | Real mechanism |
+|----|-------|----------------|
+| P00 | A practice area with made-up sample data (log, staff list, words, numbers, an archive). No code. | ordinary files; "Reset this level" restores them |
+| P01 | Find options in a manual (`sort` by a numeric column) | real data, real `man` |
+| P02 | Standard output, standard error, exit status | `noisy`, a small setuid program that prints 300 lines to stdout and one notice to stderr; the notice is read from a file only the service account can read, so you must run it |
+| P03 | Quoting file names with `$`, spaces and a leading dash | four awkwardly named files |
+| P04 | A compressed archive with a misleading name, unpacked in a scratch directory | `file`, `mktemp -d`, `tar -C` |
+| P05 | An SSH key the client refuses because its mode is too open | a real login against the real sshd as `prac05t` |
+| P06 | A listener and a connecting side that must start in the right order (two terminals) | a TCP service on port 30110 that connects back to a port you choose |
+| P07 | Reading cron fields to pick the job that matches a time | six real scripts and a schedule file; nothing is scheduled for real |
+| P08 | A clone one commit behind its remote: fetch, then read | a real bare repository and a real clone on the same disk |
+
+They use the same tools as the ladder: three hints, a separate solution reveal, a debrief, the paper card, the retry and the record. The codes they ask for are not ladder credentials and are different on every `reset-all`.
+
+Two honest limits. P02's `noisy` is a setuid helper whose purpose is only to print; the code is not hidden from you by cleverness but by file permissions, like in the ladder. P07 does not wait for cron: it teaches reading the schedule; levels 21–23 use the real scheduler.

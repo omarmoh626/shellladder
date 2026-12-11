@@ -1,6 +1,6 @@
 // Game state: progress, instances, credentials, validation. No HTTP here.
 import { derive, safeEqual } from './secrets.js';
-import { BY_ID, LEVELS, levelId, levelNumber } from './content/index.js';
+import { BY_ID, LEVELS, SIDE, isLadder, levelId, missionId, missionNumber } from './content/index.js';
 import { backupDb } from './db.js';
 import { computeReview, DAY } from './learn.js';
 
@@ -27,29 +27,41 @@ export class Game {
   setState(key, value) { this.q.setState.run(key, String(value)); }
   event(levelIdOrNull, type, detail = null) { this.q.event.run(now(), levelIdOrNull, type, detail); }
 
+  /** Ladder levels take the epoch as their instance. Side missions take epoch*1000 + a seed counter, so a fresh seed
+   *  (practice that is re-done, variations) always changes the data without touching the ladder's credentials. */
+  initialInstance(id) { return isLadder(id) ? this.epoch() : this.epoch() * 1000; }
   ensureRow(id) {
     let r = this.q.row.get(id);
-    if (!r) { this.q.insert.run(id, this.epoch(), now()); this.event(id, 'unlock'); r = this.q.row.get(id); }
+    if (!r) { this.q.insert.run(id, this.initialInstance(id), now()); this.event(id, 'unlock'); r = this.q.row.get(id); }
     return r;
   }
   row(id) { return this.q.row.get(id); }
 
   // ---- instances and credentials
-  instanceOf(n) { return this.row(levelId(n))?.instance ?? this.epoch(); }
+  instanceOf(n) { const id = missionId(n); return this.row(id)?.instance ?? this.initialInstance(id); }
   /** Credential (password) of user rung<k>. Depends on the instance of the level that hands it out. */
   passwordOf(k) { return derive('code', k, k > 0 ? this.instanceOf(k - 1) : this.instanceOf(0)); }
   /** Opaque string. The lab re-provisions a level when it changes. */
-  fingerprint(n) { return `i${n > 0 ? this.instanceOf(n - 1) : 0}-${this.instanceOf(n)}`; }
-  secretsFor(n) { return { own: this.passwordOf(n), next: this.passwordOf(n + 1) }; }
-  flagFor(n) { return this.passwordOf(n + 1); }
+  fingerprint(n) { return n >= 100 ? `s${this.instanceOf(n)}` : `i${n > 0 ? this.instanceOf(n - 1) : 0}-${this.instanceOf(n)}`; }
+  /** What a side mission asks for. Derived per mission and seed; it is not a ladder credential. */
+  answerOf(n) { return derive('side-answer', n, this.instanceOf(n)); }
+  secretsFor(n) {
+    if (n >= 100) return { own: derive('side-own', n, this.instanceOf(n)), answer: this.answerOf(n) };
+    return { own: this.passwordOf(n), next: this.passwordOf(n + 1) };
+  }
+  flagFor(n) { return n >= 100 ? this.answerOf(n) : this.passwordOf(n + 1); }
 
   // ---- unlock logic
   isImplemented(id) { return BY_ID.has(id); }
   isUnlocked(id) {
-    const n = levelNumber(id);
+    const n = missionNumber(id);
     if (n === null) return false;
+    if (!isLadder(id)) {
+      const after = BY_ID.get(id)?.unlock?.after;      // a variation opens when the levels it practises are done
+      return after ? !!this.row(after)?.completed_at : true;
+    }
     if (n === 0) return true;
-    return !!this.row(levelId(n - 1))?.completed_at;
+    return !!this.row(missionId(n - 1))?.completed_at;
   }
 
   // ---- views
@@ -64,6 +76,8 @@ export class Game {
     const r = this.row(id);
     const retry = this.retryOf(r);
     const c = this.db.prepare("SELECT kind, hints_used, solution_revealed, outside_help FROM completions WHERE level_id=? AND kind='retry'").all(id);
+    const seeds = BY_ID.get(id)?.kind === 'variation'
+      ? this.db.prepare("SELECT hints_used, solution_revealed, outside_help FROM completions WHERE level_id=? AND kind='variation'").all(id) : null;
     return {
       state: this.levelState(id),
       completed: !!r?.completed_at,
@@ -74,6 +88,8 @@ export class Game {
       outsideHelp: !!r?.outside_help,
       retry,
       retries: { count: c.length, withoutHelp: c.filter((x) => !x.hints_used && !x.solution_revealed && !x.outside_help).length },
+      // Variations only: how many different data sets were solved, and how many of those without hints, solution or outside help.
+      seeds: seeds ? { count: seeds.length, withoutHelp: seeds.filter((x) => !x.hints_used && !x.solution_revealed && !x.outside_help).length } : null,
     };
   }
   /** The retry in progress, if any: explanations hidden, its own hint counter. */
@@ -86,15 +102,18 @@ export class Game {
     const out = LEVELS.map((l) => ({
       id: l.id, number: l.number, title: l.title, official: l.official, kind: l.kind, ...this.progressView(l.id),
     }));
+    const side = (kinds) => SIDE.filter((l) => kinds.includes(l.kind)).map((l) => ({
+      id: l.id, label: l.label, title: l.title, kind: l.kind, unlockNote: l.unlock?.note ?? null, ...this.progressView(l.id),
+    }));
     const last = LEVELS[LEVELS.length - 1];
     const nextId = levelId(last.number + 1);
     const pendingNext = this.row(last.id)?.completed_at ? { id: nextId, state: 'not-built' } : null;
-    return { levels: out, pendingNext };
+    return { levels: out, pendingNext, practice: side(['practice', 'sandbox']), variations: side(['variation']) };
   }
 
   // ---- actions
   submit(id, raw) {
-    const n = levelNumber(id);
+    const n = missionNumber(id);
     const trimmedValue = String(raw ?? '').trim();
     const trimmed = trimmedValue !== String(raw ?? '');
     const r = this.ensureRow(id);
@@ -107,7 +126,8 @@ export class Game {
         this.db.prepare('UPDATE progress SET completed_at=? WHERE level_id=?').run(now(), id);
         newlyCompleted = true;
         this.event(id, 'complete');
-        this.addCompletion(id, 'first', fresh.instance, fresh.hints_used, !!fresh.solution_revealed_at, fresh.outside_help);
+        const kind = BY_ID.get(id)?.kind === 'variation' ? 'variation' : 'first';
+        this.addCompletion(id, kind, fresh.instance, fresh.hints_used, !!fresh.solution_revealed_at, fresh.outside_help);
       } else if (fresh.retry_started_at) {
         // A retry finished: record what help it used. The earlier completion and its record stay as they were.
         retryCompleted = true;
@@ -116,7 +136,7 @@ export class Game {
         this.event(id, 'retry_complete');
         this.markReviewed(id, fresh.retry_style || 'retry');
       }
-      this.ensureRow(levelId(n + 1));
+      if (isLadder(id)) this.ensureRow(missionId(n + 1));
     } else {
       this.event(id, 'submit_wrong'); // never logs what was typed
     }
@@ -188,11 +208,12 @@ export class Game {
     const done = this.db.prepare('SELECT level_id, step FROM reviews').all();
     const v = computeReview({ firsts, done, days: s.reviewDays, now: at, enabled: s.reviewEnabled });
     const title = (id) => BY_ID.get(id)?.title ?? id;
-    const num = (id) => levelNumber(id);
+    const num = (id) => BY_ID.get(id)?.number ?? null;
+    const label = (id) => BY_ID.get(id)?.label || `Level ${num(id)}`;
     return {
       ...v,
-      due: v.due.map((d) => ({ ...d, title: title(d.id), number: num(d.id) })),
-      upcoming: v.upcoming.slice(0, 5).map((d) => ({ ...d, title: title(d.id), number: num(d.id) })),
+      due: v.due.map((d) => ({ ...d, title: title(d.id), number: num(d.id), label: label(d.id) })),
+      upcoming: v.upcoming.slice(0, 5).map((d) => ({ ...d, title: title(d.id), number: num(d.id), label: label(d.id) })),
     };
   }
   /** The learner looked at this level again (closed-notes recall or open-notes practice). Marks every step that is due. */
@@ -211,6 +232,15 @@ export class Game {
   }
 
   noteReset(id) { this.event(id, 'reset_level'); }
+
+  /** Variations: new data for the same skill. The earlier solved seeds stay in the record; this one starts clean. */
+  newSeed(id) {
+    const r = this.row(id);
+    if (!r?.completed_at) throw Object.assign(new Error('Solve this one first; then you can ask for new data.'), { code: 'not_completed' });
+    this.db.prepare(`UPDATE progress SET instance=instance+1, completed_at=NULL, hints_used=0, solution_revealed_at=NULL, attempts=0,
+      outside_help=0, retry_started_at=NULL, retry_hints=0, retry_solution=0, retry_style=NULL WHERE level_id=?`).run(id);
+    this.event(id, 'new_seed');
+  }
 
   /** Full reset: archive everything, back up the database, start new instances. */
   resetAll() {

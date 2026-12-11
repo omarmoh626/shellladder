@@ -11,7 +11,7 @@ import {
 import { openDb } from './db.js';
 import { loadMaster, newSessionValue, validSessionValue } from './secrets.js';
 import { Game } from './game.js';
-import { BY_ID, LEVELS, ROADMAP_NOTE, levelNumber } from './content/index.js';
+import { ALL, BY_ID, ROADMAP_NOTE, isLadder, missionId, missionNumber } from './content/index.js';
 import { call, attach, LabUnavailable } from './labclient.js';
 import { explainError, buildCard, INVESTIGATION_CARD } from './learn.js';
 
@@ -37,7 +37,7 @@ async function syncLab() {
     const hello = await call('hello', {}, 4000);
     if (hello.boot_id !== lab.bootId) game.event(null, 'lab_boot', hello.boot_id);
     lab = { reachable: true, bootId: hello.boot_id, error: null };
-    for (const l of LEVELS) if (game.isUnlocked(l.id)) await ensureProvisioned(l.number, hello);
+    for (const l of ALL) if (game.isUnlocked(l.id)) await ensureProvisioned(missionNumber(l.id), hello);
   } catch (e) {
     lab = { reachable: false, bootId: lab.bootId, error: e.message };
   }
@@ -111,12 +111,21 @@ api.use(express.json({ limit: '16kb' }));
 
 function levelOr404(req, res) {
   const id = req.params.id;
-  const n = levelNumber(id);
+  const n = missionNumber(id);
   if (n === null) { res.status(404).json({ error: 'unknown_level' }); return null; }
-  if (!game.isUnlocked(id)) { res.status(403).json({ error: 'locked', message: 'Finish the previous level first.' }); return null; }
+  if (!game.isUnlocked(id)) {
+    const note = BY_ID.get(id)?.unlock?.note;
+    res.status(403).json({ error: 'locked', message: note || 'Finish the previous level first.' }); return null;
+  }
   if (!BY_ID.has(id)) { res.status(409).json({ error: 'not_built', message: 'This level is not built yet. It is planned for a later milestone.' }); return null; }
   return { id, n, content: BY_ID.get(id) };
 }
+
+const badgeOf = (c) => {
+  if (isLadder(c.id)) return c.official ? `Recreates official ${c.official}` : (c.kind === 'ending' ? 'Official ending' : 'Official ladder');
+  return { practice: 'Original practice exercise (optional)', sandbox: 'Original practice area (optional)',
+    variation: 'Original variation: new data each time (optional)' }[c.kind] || 'Original';
+};
 
 api.get('/state', (_req, res) => {
   res.json({ ...game.overview(), settings: game.settings(), lab: { reachable: lab.reachable, error: lab.error }, roadmap: ROADMAP_NOTE });
@@ -131,6 +140,10 @@ api.get('/levels/:id', (req, res) => {
   const studyHidden = mode === 'challenge' || retrying;
   res.json({
     id: c.id, number: c.number, kind: c.kind, official: c.official, title: c.title, objective: c.objective,
+    label: c.label || `Level ${c.number}`,
+    badge: badgeOf(c),
+    ideas: c.ideas || null,
+    hasSubmit: c.kind !== 'sandbox', hasRetry: c.kind !== 'variation' && c.kind !== 'sandbox', hasNewSeed: c.kind === 'variation',
     context: c.context,
     commands: studyHidden ? null : c.commands, concepts: studyHidden ? null : c.concepts, docs: studyHidden ? null : c.docs,
     presentation: { mode, retrying, studyHidden },
@@ -138,7 +151,7 @@ api.get('/levels/:id', (req, res) => {
     progress: game.progressView(c.id),
     terminals: c.terminals || [{ role: 'target', label: `Target: ${c.context.user}@${c.context.host}` }],
     // Only the password of the account you are standing in, which you earned by finishing the previous level.
-    earned: c.earned ? { label: c.earned.label, value: game.passwordOf(c.number) } : null,
+    earned: c.earned && isLadder(c.id) ? { label: c.earned.label, value: game.passwordOf(c.number) } : null,
   });
 });
 
@@ -154,18 +167,20 @@ api.post('/levels/:id/submit', (req, res) => {
   if (!submitAllowed(L.id)) return res.status(429).json({ error: 'slow_down', message: 'Too many submissions in a minute. Wait a little.' });
   if (typeof req.body?.flag !== 'string' || req.body.flag.length > 256) return res.status(400).json({ error: 'bad_flag' });
   if (req.body.flag.trim() === '') return res.status(400).json({ error: 'empty', message: 'Paste the code you found first.' });
+  if (L.content.kind === 'sandbox') return res.status(409).json({ error: 'nothing_to_submit', message: 'This is a practice area: there is no code to submit.' });
   const r = game.submit(L.id, req.body.flag);
-  const nextId = `L${String(L.n + 1).padStart(2, '0')}`;
+  const nextId = isLadder(L.id) ? missionId(L.n + 1) : null;
+  const what = isLadder(L.id) ? `Level ${L.n}` : L.content.label;
   res.json({
     correct: r.correct,
     trimmed: r.trimmed,
     newlyCompleted: r.newlyCompleted,
     retryCompleted: r.retryCompleted,
     message: r.correct
-      ? (r.retryCompleted ? `Correct. The retry of level ${L.n} is recorded. The explanations are back.` : `Correct. Level ${L.n} is complete.`)
+      ? (r.retryCompleted ? `Correct. The retry of ${what} is recorded. The explanations are back.` : `Correct. ${what} is complete.`)
       : 'That is not the code for this level. Compare it with the file again. Nothing is lost.',
     note: r.trimmed ? 'I removed spaces or line breaks around what you pasted before checking it. The terminal never changes what you type.' : null,
-    next: r.correct ? { id: nextId, built: BY_ID.has(nextId) } : null,
+    next: r.correct && nextId ? { id: nextId, built: BY_ID.has(nextId) } : null,
     progress: game.progressView(L.id),
   });
 });
@@ -259,6 +274,8 @@ api.post('/levels/:id/retry', async (req, res, next) => {
   try {
     const L = levelOr404(req, res); if (!L) return;
     if (req.body?.cancel === true) { game.cancelRetry(L.id); return res.json({ ok: true, progress: game.progressView(L.id) }); }
+    if (L.content.kind === 'variation') return res.status(409).json({ error: 'use_new_data', message: 'Variations do not have a retry: ask for new data instead.' });
+    if (L.content.kind === 'sandbox') return res.status(409).json({ error: 'nothing_to_retry', message: 'The practice area has nothing to retry. Use "Reset this level" to restore the files.' });
     if (req.body?.confirm !== true) return res.status(400).json({ error: 'confirm_required' });
     const style = ['closed-notes', 'open-notes'].includes(req.body?.style) ? req.body.style : null;
     if (!game.row(L.id)?.completed_at) return res.status(409).json({ error: 'not_completed', message: 'Finish the level once before a retry.' });
@@ -269,11 +286,25 @@ api.post('/levels/:id/retry', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// A variation again, with different data. Earlier solved seeds stay in the record.
+api.post('/levels/:id/new-seed', async (req, res, next) => {
+  try {
+    const L = levelOr404(req, res); if (!L) return;
+    if (L.content.kind !== 'variation') return res.status(409).json({ error: 'not_a_variation', message: 'Only variations can be given new data. Use a retry for the others.' });
+    if (req.body?.confirm !== true) return res.status(400).json({ error: 'confirm_required' });
+    if (!game.row(L.id)?.completed_at) return res.status(409).json({ error: 'not_completed', message: 'Solve this one first; then you can ask for new data.' });
+    game.newSeed(L.id);
+    await withLabLock(() => call('kill', { level: L.n, all: true })).catch(() => {});
+    await ensureProvisioned(L.n);
+    res.json({ ok: true, progress: game.progressView(L.id) });
+  } catch (e) { next(e); }
+});
+
 // Review suggestions: computed on request, only ever shown in the page.
 api.get('/review', (_req, res) => res.json(game.reviewView()));
 api.post('/review/:id/done', (req, res) => {
   const id = req.params.id;
-  if (levelNumber(id) === null || !BY_ID.has(id)) return res.status(404).json({ error: 'unknown_level' });
+  if (missionNumber(id) === null || !BY_ID.has(id)) return res.status(404).json({ error: 'unknown_level' });
   const style = ['closed-notes', 'open-notes'].includes(req.body?.style) ? req.body.style : null;
   game.markReviewed(id, style);
   res.json(game.reviewView());
@@ -291,7 +322,8 @@ api.post('/explain-error', (req, res) => {
 api.get('/record', (_req, res) => {
   res.json({
     note: 'This lists what happened: solves, hints, solution reveals, retries and the outside-help flag you set yourself. It does not measure what you understand.',
-    levels: LEVELS.map((l) => ({ id: l.id, number: l.number, title: l.title, ...game.progressView(l.id) })).filter((l) => l.completed || l.hintsUsed || l.solutionRevealed || l.retries.count),
+    levels: ALL.map((l) => ({ id: l.id, number: l.number, label: l.label || `Level ${l.number}`, kind: l.kind, title: l.title, ...game.progressView(l.id) }))
+      .filter((l) => l.kind !== 'sandbox' && (l.completed || l.hintsUsed || l.solutionRevealed || l.retries.count || l.seeds?.count)),
   });
 });
 
@@ -301,8 +333,9 @@ api.post('/reset-all', async (req, res, next) => {
     const r = game.resetAll();
     // The old instance's shells and processes must not outlive it (they would also hold session slots). Level 0 is
     // re-provisioned by the sync below, which ends its own processes.
-    for (const l of LEVELS) {
-      if (l.number > 0) await withLabLock(() => call('kill', { level: l.number, all: true })).catch(() => {});
+    for (const l of ALL) {
+      const n = missionNumber(l.id);
+      if (n > 0) await withLabLock(() => call('kill', { level: n, all: true })).catch(() => {});
     }
     await syncLab();
     res.json({ ok: true, backup: path.basename(r.backup) });
@@ -341,7 +374,7 @@ server.on('upgrade', (req, socket, head) => {
   if (url.pathname !== '/ws/terminal') return WS_DENY(socket, 404, 'Not Found');
   const id = url.searchParams.get('level') || '';
   const role = url.searchParams.get('role') || 'target';
-  const n = levelNumber(id);
+  const n = missionNumber(id);
   if (n === null || !BY_ID.has(id) || !game.isUnlocked(id)) return WS_DENY(socket, 403, 'Forbidden');
   const roles = (BY_ID.get(id).terminals || [{ role: 'target' }]).map((t) => t.role);
   if (!roles.includes(role)) return WS_DENY(socket, 404, 'Not Found');
@@ -372,7 +405,7 @@ async function handleTerminal(ws, { n, role, cols, rows, term }) {
     ws.close(1011, 'attach failed');
     return;
   }
-  sendJson({ t: 'session', created: att.created, bootId: att.bootId, level: `L${String(n).padStart(2, '0')}`, role });
+  sendJson({ t: 'session', created: att.created, bootId: att.bootId, level: missionId(n), role });
   att.start();
   ws.on('message', (data, isBinary) => {
     if (isBinary) return;

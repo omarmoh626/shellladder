@@ -12,7 +12,7 @@ const epoch = () => Number(db.prepare("SELECT value FROM lab_state WHERE key='ep
 export const instanceOf = (n) => db.prepare('SELECT instance FROM progress WHERE level_id=?').get(lid(n))?.instance ?? epoch();
 export const passwordOf = (k) => derive('code', k, k > 0 ? instanceOf(k - 1) : instanceOf(0));
 export const flagOf = (n) => passwordOf(n + 1);
-export const content = async (n) => (await import(`/app/src/content/${lid(n)}.js`)).default;
+export const content = async (n) => (await import(`/app/src/content/${typeof n === 'string' ? n : lid(n)}.js`)).default;   // n: ladder number or a mission id such as 'P03'
 export const CODE = /\b[A-Za-z0-9]{32}\b/;
 export const codeIn = (text) => stripAnsi(text).match(/(?:^|[^A-Za-z0-9])([A-Za-z0-9]{32})(?![A-Za-z0-9])/m)?.[1] ?? null;
 
@@ -42,14 +42,14 @@ export async function finishLevel(c, n, found) {
 }
 
 /** The terminal prompt, used to see whether a command returned. */
-export const PROMPT = /(rung\d\d|bench)@lab:/;
+export const PROMPT = /(rung\d\d|prac\d\d|var\d\d|ex\d\d|bench)@lab:/;
 
 /** Run each documented mistake in the real terminal and compare with what the debrief says. */
 export async function verifyMistakes(t, n) {
   const c = await content(n);
   for (const m of c.debrief.mistakes) {
     if (m.verify === 'skip') continue;
-    const label = `L${n} debrief: \`${m.attempt}\``;
+    const label = `${typeof n === 'string' ? n : 'L' + n} debrief: \`${m.attempt}\``;
     if (m.verify === 'hang') {
       t.buf = ''; t.send(`${m.attempt}\n`); await sleep(700);
       const waiting = !PROMPT.test(stripAnsi(t.buf).replace(/^.*\n/, ''));
@@ -81,7 +81,7 @@ export async function verifyDocs(t, n) {
   }
   for (const [sec, name] of pages) {
     const r = await t.sh(`man -w ${sec || ''} ${name} >/dev/null 2>&1; echo $?`);
-    check(`L${n} docs: \`man ${sec ? sec + ' ' : ''}${name}\` exists in the lab`, stripAnsi(r.out).trim() === '0');
+    check(`${typeof n === 'string' ? n : 'L' + n} docs: \`man ${sec ? sec + ' ' : ''}${name}\` exists in the lab`, stripAnsi(r.out).trim() === '0');
   }
 }
 

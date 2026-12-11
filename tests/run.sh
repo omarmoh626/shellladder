@@ -216,6 +216,21 @@ else
   [ $rc -ne 0 ] && [ $q -eq 0 ] && { FAIL=$((FAIL+1)); FAILED+=("browser_learning crashed"); }
 fi
 
+echo; echo "== 12. optional practice exercises (milestone C2): P00-P08 from their own accounts, real tools, a real ssh key login, a TCP callback, a git remote"
+call POST /reset-all '{"confirm":"RESET ALL PROGRESS"}' >/dev/null; sleep 4
+suite t17_bridges
+if [ "${SKIP_BROWSER:-0}" = 1 ]; then SKIPPED+=("browser_missions (SKIP_BROWSER=1)")
+elif ! node -e "require('playwright')" >/dev/null 2>&1; then SKIPPED+=("browser_missions (playwright not installed here)"); echo "  SKIP  playwright not installed"
+else
+  echo "== browser_missions"
+  call POST /reset-all '{"confirm":"RESET ALL PROGRESS"}' >/dev/null; sleep 5
+  out=$(SHOTS=test-results node tests/browser_missions.cjs 2>&1); rc=$?
+  echo "$out"
+  PASS=$((PASS+$(grep -c '^  PASS' <<<"$out"))); q=$(grep -c '^  FAIL' <<<"$out"); FAIL=$((FAIL+q))
+  [ $q -gt 0 ] && FAILED+=("browser_missions: $q failing")
+  [ $rc -ne 0 ] && [ $q -eq 0 ] && { FAIL=$((FAIL+1)); FAILED+=("browser_missions crashed"); }
+fi
+
 echo; echo "=================================================="
 echo "RESULT: $PASS passed, $FAIL failed, ${#SKIPPED[@]} skipped"
 for s in "${SKIPPED[@]:-}"; do [ -n "$s" ] && echo "  skipped: $s"; done

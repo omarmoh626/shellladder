@@ -9,6 +9,8 @@ Listener kinds (each listener is one TCP port on 127.0.0.1):
   echo      every byte sent is sent straight back
   key       like `password`, but the answer is `reply` (a private key) after a "Correct!" line
   pin       lines of "<password> <4 digits>"; the connection stays open for further tries
+  callback  one line holding a port number; the service connects to that port on 127.0.0.1 and sends `payload`
+            (exercise P06: the learner has to be listening there first)
 """
 import json
 import os
@@ -118,6 +120,21 @@ def make_handler(spec, tls_ctx, sem):
                     if not data:
                         return
                     conn.sendall(data)
+            elif kind == "callback":
+                for line in self.lines(conn, grace=0.4):
+                    word = line.strip()
+                    if not word.isdigit() or not 1024 <= int(word) <= 65535 or int(word) == spec["port"]:
+                        conn.sendall(b"Send one port number between 1024 and 65535, as digits only.\n")
+                        return
+                    port = int(word)
+                    try:
+                        with socket.create_connection(("127.0.0.1", port), timeout=3) as out:
+                            out.sendall(spec["payload"].encode())
+                    except OSError:
+                        conn.sendall(f"Nothing is listening on port {port}, so there is nobody to deliver to.\n".encode())
+                        return
+                    conn.sendall(f"Delivered to port {port}.\n".encode())
+                    return
             elif kind == "pin":
                 conn.sendall(spec["banner"].encode())
                 for line in self.lines(conn):

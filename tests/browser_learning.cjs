@@ -124,7 +124,7 @@ const check = (n, c, d = '') => { c ? (pass++, console.log('  PASS  ' + n)) : (f
   const code2 = await solveInTerminal();
   check('the recreated level gives the same code through the same real mechanic', code2 === code, `${code2} vs ${code}`);
   await page.fill('#flag-input', code2); await page.click('text=Check code');
-  await page.waitForFunction(() => /retry of level 0 is recorded/.test(document.getElementById('submit-result').innerText));
+  await page.waitForFunction(() => /retry of Level 0 is recorded/.test(document.getElementById('submit-result').innerText));
   await page.waitForSelector('#reflection-card');
   check('finishing the retry brings the explanations back and counts one retry with no help', (await page.locator('#retry-banner').count()) === 0 && /1 retry, 1 with no in-app help and no outside help/.test(await page.locator('#record-line').innerText()), await page.locator('#record-line').innerText());
   await tools();

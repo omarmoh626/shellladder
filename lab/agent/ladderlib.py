@@ -31,7 +31,16 @@ TEMP_DIRS = ("/tmp", "/var/tmp", "/dev/shm")
 
 
 def user_name(n):
+    """Account of mission number n. 0-34: ladder levels. 100+k: practice P0k. 200+k: variation V0k."""
+    if n >= 200:
+        return f"var{n - 200:02d}"
+    if n >= 100:
+        return f"prac{n - 100:02d}"
     return f"rung{n:02d}"
+
+
+def is_ladder(n):
+    return n < 100
 
 
 def uid_of(name):
@@ -308,6 +317,7 @@ class LevelCtx:
 
     @property
     def next_user(self):
+        assert is_ladder(self.level), "practice exercises and variations have no next account"
         return user_name(self.level + 1)
 
     # -- identity helpers
@@ -569,7 +579,9 @@ def common_checks(ctx, manifest, readable=(), extra=()):
                          "" if r == "ok" else f"open() as {ctx.user} failed: {r}"))
     out += manifest_checks(ctx, manifest)
     out += list(extra)
-    nxt = user_name(ctx.level + 1)
+    # Ladder levels must not read the next level's data. Practice exercises and variations must not read the
+    # ladder's data at all: their stand-in is rung01 (whose code is handed out only by level 0).
+    nxt = user_name(ctx.level + 1) if is_ladder(ctx.level) else user_name(1)
     r = probe_access(ctx.user, f"{PASS_DIR}/{nxt}")
     if r == "EACCES":
         st, detail = "ok", "Denied, as designed."

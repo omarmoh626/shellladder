@@ -7,6 +7,7 @@ RUN mkdir /out \
     && gcc -O2 -Wall -o /out/suid_probe /src/suid_probe.c \
     && gcc -O2 -Wall -o /out/do_as /src/do_as.c \
     && gcc -O2 -Wall -o /out/uppershell /src/uppershell.c \
+    && gcc -O2 -Wall -o /out/noisy /src/noisy.c \
     && gcc -O2 -Wall -DCUR_PASS='"/etc/ladder_pass/rung20"' -DNEXT_PASS='"/etc/ladder_pass/rung21"' -o /out/suconnect /src/suconnect.c
 
 FROM ubuntu:24.04
@@ -52,7 +53,7 @@ RUN chown rung01:rung00 /opt/ladder-selftest/suid_probe && chmod 4750 /opt/ladde
 # Control code, level sources and the helper programs levels copy into place: root only.
 # Learners must not read how levels are built.
 COPY agent/ /opt/ladder/
-COPY --from=build /out/do_as /out/suconnect /out/uppershell /opt/ladder/bin/
+COPY --from=build /out/do_as /out/suconnect /out/uppershell /out/noisy /opt/ladder/bin/
 RUN find /opt/ladder -type f -name '*.py' -exec sed -i 's/\r$//' {} + \
     && chown -R root:root /opt/ladder && chmod -R go-rwx /opt/ladder && chmod 700 /opt/ladder
 

@@ -1,0 +1,48 @@
+export default {
+  id: 'P00',
+  number: 100,
+  kind: 'sandbox',
+  label: 'Practice P00',
+  title: 'The practice area',
+  objective:
+    'There is nothing to find here. `~/sample` holds made-up files: a web server log, a staff list, words, numbers, a few lines of prose and a compressed archive. Try commands on them, break things, and use "Reset this level" to put it all back.',
+  context: {
+    where: 'Terminal: target',
+    host: 'lab',
+    user: 'prac00',
+    start: '/home/prac00',
+    note: 'No code to submit and nothing counts toward progress. Every name and address in the files is invented.',
+  },
+  ideas: [
+    'How many requests does `access.log` hold? Which address asked most often?',
+    'Which status codes appear, and how many of each?',
+    'How many people work in each department in `people.csv`?',
+    'Which words in `words.txt` appear more than once? Is the file sorted?',
+    'What is the sum of `numbers.txt`? The largest value? The median?',
+    'What is inside `bundle.tar.gz`? Look first, then unpack it somewhere you can throw away.',
+  ],
+  commands: ['ls', 'cat', 'head', 'tail', 'wc', 'sort', 'uniq', 'cut', 'grep', 'tr', 'awk', 'tar', 'gzip'],
+  concepts: [
+    'Most text tools read standard input when you give no file, so they can be chained with a pipe (`|`).',
+    'A pipeline is built one stage at a time: run the first command alone, look at the output, add the next stage.',
+    '`sort | uniq -c` counts equal lines, but only after sorting, because `uniq` compares neighbouring lines.',
+    'Nothing here is fragile. If you damage a file, "Reset this level" restores it.',
+  ],
+  docs: [
+    { label: 'man sort', why: 'ordering lines by a column or by number' },
+    { label: 'man uniq', why: 'what counts as a duplicate' },
+    { label: 'man cut', why: 'taking columns from delimited text' },
+    { label: 'man tar', why: 'listing and unpacking archives' },
+  ],
+  hints: [],
+  solution: { commands: [], text: 'There is no solution: this is a place to practise.' },
+  debrief: {
+    why: 'This area exists so you can try tools without a puzzle attached.',
+    breakdown: [],
+    mistakes: [],
+    alternatives: [],
+    realWorld: 'Working on a copy of the data is the safe habit: take a copy before you change anything you cannot get back.',
+    defensive: 'Analysing logs with ordinary text tools is a daily security task. Practise on invented data first.',
+    question: 'Which question about the log would you most want to answer first, and which command would you try?',
+  },
+};
