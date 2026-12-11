@@ -1,0 +1,54 @@
+# Architecture
+
+```
+ Browser ──http/ws──► 127.0.0.1:8470 ──► app container (Node)            lab container (Ubuntu 24.04)
+ (xterm.js)                              Express, ws, node:sqlite         root agent labd.py (Python stdlib)
+                                         progress DB + master secret      users rung00..rung33, real tools
+                                              │                            real PTYs, real files
+                                              └── unix socket on shared volume /run/ladder/ctl.sock ──┘
+ networks:  front (app, published to 127.0.0.1 only)     labnet (lab only, internal: no route out, no ports)
+```
+
+## Trust boundaries
+
+| Component | Runs as | Can do | Cannot do |
+|---|---|---|---|
+| Browser page | user | call the app's API and terminal WebSocket | anything on the host |
+| `app` | uid 11900, read-only rootfs, no caps, `no-new-privileges` | derive credentials, hold progress, call the fixed lab operations | run Docker, read lab files, run arbitrary lab commands |
+| `lab` agent `labd.py` | root in the lab container, no-privilege capability set | provision levels, spawn shells as `rungNN`, health checks, reset | reach the internet, touch the host |
+| learner shell `rungNN` | uid 11000+N, no capabilities | whatever Linux permissions allow inside the lab | read other levels' homes or passwords, the socket, the token, agent code, manifests |
+
+The control socket lives on a shared volume. Its directory is `root:11900` mode 0750 and the socket is 0660. No lab user is in group 11900 and UID 11900 has no passwd entry in the lab. A random token (0640 `root:11900`) is also required. This is checked from a learner shell in `t02_level0` and `run.sh`.
+
+## Control protocol (fixed operations only)
+
+Frames: `type(1) | length(4, big-endian) | payload`. Types: DATA 0, RESIZE 1, EXIT 2, CTRL 3, REQ 4.
+Operations: `hello`, `provision`, `scope`, `reset`, `health`, `kill`, `attach`. There is no operation that runs a command supplied by the caller. `attach` only starts the login shell of the level's own user.
+
+## Credentials
+
+`derive(purpose, level, instance) = base62(HMAC-SHA256(master_key, "ladder/v1/<purpose>/<level>/<instance>"))`, 32 characters. The master key is generated on first start into the `data` volume (mode 0600, uid 11900). The lab never receives it. The app pushes the values a level needs (`own` password, `next` code) when it provisions that level. They are sent over the socket and written by the agent; `chpasswd` receives them on stdin only. No secret appears in argv or in a process environment (tested by sampling `/proc` and `ps` as another UID while provisioning and resetting).
+
+The lab keeps a per-level **manifest** (root-only, `/var/lib/ladder/manifests`) with expected file paths, owner, mode and SHA-256. Health checks compare against it and can say "changed by the learner" without ever printing contents.
+
+`instance` increments only on *Reset all progress*. A level reset keeps the instance, so credentials stay stable. The provisioning fingerprint is `i<previous level instance>-<this level instance>`; when it changes the lab wipes and rebuilds that level.
+
+## Terminals
+
+The agent allocates a PTY with `pty.fork`, drops to the level user (`initgroups`, `setgid`, `setuid`), builds a clean environment, and `exec`s the user's passwd shell with `argv[0] = -<shell>` so it is a true login shell (startup files and, later, custom shells behave as on a real login). SIGPIPE is restored to the default (Python ignores it, which would change pipeline behaviour).
+
+Sessions persist in the agent with a 64 KiB scrollback ring. Reconnecting after a browser or app disconnect re-attaches to the same shell and replays the ring. A lab restart or level reset ends shells; the page says so. A second viewer evicts the first.
+
+## Web protections
+
+Host header allowlist (DNS-rebinding), exact Origin check for state-changing requests and WebSocket upgrades, `HttpOnly; SameSite=Strict` stateless HMAC session cookie, JSON-only bodies, CSP (`script-src 'self'`, no inline script, `frame-ancestors 'none'`), no use of HTML-injection sinks in the front end (tested by a source scan and by construction: all dynamic text uses `textContent`).
+
+## Setuid
+
+The lab does not set `no-new-privileges`, and keeps setuid helpers on the image filesystem (not tmpfs, not volumes, which can be `nosuid`). A real compiled helper owned by `rung01:rung00` with mode `4750` is exercised by health check `setuid` and by `t02_level0`. Capabilities are dropped to the minimum the root agent needs (`CHOWN DAC_OVERRIDE FOWNER FSETID KILL SETGID SETUID SYS_CHROOT AUDIT_WRITE NET_BIND_SERVICE`); setuid-to-non-root needs no capability.
+
+## Known limits
+
+- Docker on this dev host used cgroup v1. Docker Desktop (WSL 2) uses cgroup v2. Limits are declared in compose and verified only on v1 here.
+- A learner who is root on their own PC can of course read Docker volumes. The design defends against the *learner account inside the lab*, not the machine owner.
+- The app container has outbound internet through the default bridge (it needs none after build). The lab has none.

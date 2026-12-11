@@ -1,0 +1,316 @@
+// ShellLadder web server: static UI, JSON API, WebSocket terminal bridge.
+// It can only talk to the lab through the fixed operations in labclient.js. It has no Docker access.
+import express from 'express';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from 'ws';
+import {
+  ALLOWED_HOSTS, ALLOWED_ORIGINS, COOKIE_NAME, INTERNAL_PORT, PUBLIC_PORT, SUBMIT_LIMIT,
+} from './config.js';
+import { openDb } from './db.js';
+import { loadMaster, newSessionValue, validSessionValue } from './secrets.js';
+import { Game } from './game.js';
+import { BY_ID, LEVELS, ROADMAP_NOTE, levelNumber } from './content/index.js';
+import { call, attach, LabUnavailable } from './labclient.js';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, '..');
+loadMaster();
+const db = openDb();
+const game = new Game(db);
+
+// ------------------------------------------------------------------ lab sync
+let lab = { reachable: false, bootId: null, error: 'starting' };
+let labQueue = Promise.resolve();
+const withLabLock = (fn) => { const r = labQueue.then(fn, fn); labQueue = r.catch(() => {}); return r; };
+
+async function ensureProvisioned(n, hello) {
+  const want = game.fingerprint(n);
+  if (hello && hello.provisioned?.[String(n)]?.instance === want) return;
+  await withLabLock(() => call('provision', { level: n, instance: want, secrets: game.secretsFor(n) }));
+}
+
+async function syncLab() {
+  try {
+    const hello = await call('hello', {}, 4000);
+    if (hello.boot_id !== lab.bootId) game.event(null, 'lab_boot', hello.boot_id);
+    lab = { reachable: true, bootId: hello.boot_id, error: null };
+    for (const l of LEVELS) if (game.isUnlocked(l.id)) await ensureProvisioned(l.number, hello);
+  } catch (e) {
+    lab = { reachable: false, bootId: lab.bootId, error: e.message };
+  }
+}
+syncLab();
+const syncTimer = setInterval(syncLab, 3000);
+
+// ------------------------------------------------------------------ helpers
+const parseCookies = (h = '') => Object.fromEntries(h.split(';').map((c) => c.trim().split('=')).filter((p) => p[0]).map(([k, ...v]) => [k, v.join('=')]));
+const hasSession = (req) => validSessionValue(parseCookies(req.headers.cookie)[COOKIE_NAME]);
+const csp = [
+  "default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:",
+  "font-src 'self'",
+  `connect-src 'self' ws://localhost:${PUBLIC_PORT} ws://127.0.0.1:${PUBLIC_PORT}`,
+  "frame-ancestors 'none'", "base-uri 'none'", "form-action 'none'",
+].join('; ');
+
+const submitTimes = [];
+const submitAllowed = () => {
+  const t = Date.now();
+  while (submitTimes.length && t - submitTimes[0] > SUBMIT_LIMIT.windowMs) submitTimes.shift();
+  if (submitTimes.length >= SUBMIT_LIMIT.max) return false;
+  submitTimes.push(t); return true;
+};
+
+// ------------------------------------------------------------------ http app
+const app = express();
+app.disable('x-powered-by');
+
+// Health probe for Docker only. Reveals nothing.
+app.get('/healthz', (_req, res) => res.type('text').send('ok'));
+
+app.use((req, res, next) => {
+  if (!ALLOWED_HOSTS.has(req.headers.host)) return res.status(421).type('text').send('Unexpected Host header.');
+  res.set({
+    'Content-Security-Policy': csp,
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    'X-Frame-Options': 'DENY',
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Cross-Origin-Resource-Policy': 'same-origin',
+  });
+  next();
+});
+
+app.get('/', (req, res) => {
+  if (!hasSession(req)) {
+    res.cookie(COOKIE_NAME, newSessionValue(), { httpOnly: true, sameSite: 'strict', path: '/', maxAge: 30 * 24 * 3600 * 1000 });
+  }
+  res.set('Cache-Control', 'no-store');
+  res.sendFile(path.join(root, 'public', 'index.html'));
+});
+app.use('/vendor/xterm', express.static(path.join(root, 'node_modules/@xterm/xterm/lib'), { index: false }));
+app.use('/vendor/xterm', express.static(path.join(root, 'node_modules/@xterm/xterm/css'), { index: false }));
+app.use('/vendor/fit', express.static(path.join(root, 'node_modules/@xterm/addon-fit/lib'), { index: false }));
+app.use(express.static(path.join(root, 'public'), { index: false }));
+
+const api = express.Router();
+api.use((req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  if (!hasSession(req)) return res.status(401).json({ error: 'no_session', message: 'Reload the page to start a session.' });
+  if (req.method !== 'GET') {
+    if (!ALLOWED_ORIGINS.has(req.headers.origin || '')) return res.status(403).json({ error: 'bad_origin' });
+    if (!req.is('application/json')) return res.status(415).json({ error: 'json_required' });
+  }
+  next();
+});
+api.use(express.json({ limit: '16kb' }));
+
+function levelOr404(req, res) {
+  const id = req.params.id;
+  const n = levelNumber(id);
+  if (n === null) { res.status(404).json({ error: 'unknown_level' }); return null; }
+  if (!game.isUnlocked(id)) { res.status(403).json({ error: 'locked', message: 'Finish the previous level first.' }); return null; }
+  if (!BY_ID.has(id)) { res.status(409).json({ error: 'not_built', message: 'This level is not built yet. It is planned for a later milestone.' }); return null; }
+  return { id, n, content: BY_ID.get(id) };
+}
+
+api.get('/state', (_req, res) => {
+  res.json({ ...game.overview(), settings: game.settings(), lab: { reachable: lab.reachable, error: lab.error }, roadmap: ROADMAP_NOTE });
+});
+
+api.get('/levels/:id', (req, res) => {
+  const L = levelOr404(req, res); if (!L) return;
+  const c = L.content;
+  res.json({
+    id: c.id, number: c.number, kind: c.kind, official: c.official, title: c.title, objective: c.objective,
+    context: c.context, commands: c.commands, concepts: c.concepts, docs: c.docs,
+    hints: game.revealedHints(c.id), hintTotal: c.hints.length,
+    progress: game.progressView(c.id),
+    terminals: [{ role: 'target', label: `Target: ${c.context.user}@${c.context.host}` }],
+  });
+});
+
+api.post('/levels/:id/submit', (req, res) => {
+  const L = levelOr404(req, res); if (!L) return;
+  if (!submitAllowed()) return res.status(429).json({ error: 'slow_down', message: 'Too many submissions in a minute. Wait a little.' });
+  if (typeof req.body?.flag !== 'string' || req.body.flag.length > 256) return res.status(400).json({ error: 'bad_flag' });
+  if (req.body.flag.trim() === '') return res.status(400).json({ error: 'empty', message: 'Paste the code you found first.' });
+  const r = game.submit(L.id, req.body.flag);
+  const nextId = `L${String(L.n + 1).padStart(2, '0')}`;
+  res.json({
+    correct: r.correct,
+    trimmed: r.trimmed,
+    newlyCompleted: r.newlyCompleted,
+    message: r.correct
+      ? `Correct. Level ${L.n} is complete.`
+      : 'That is not the code for this level. Compare it with the file again. Nothing is lost.',
+    note: r.trimmed ? 'I removed spaces or line breaks around what you pasted before checking it. The terminal never changes what you type.' : null,
+    next: r.correct ? { id: nextId, built: BY_ID.has(nextId) } : null,
+    progress: game.progressView(L.id),
+  });
+});
+
+api.post('/levels/:id/hint', (req, res) => {
+  const L = levelOr404(req, res); if (!L) return;
+  const h = game.revealHint(L.id);
+  res.json({ ...h, total: L.content.hints.length });
+});
+
+api.post('/levels/:id/solution', (req, res) => {
+  const L = levelOr404(req, res); if (!L) return;
+  if (req.body?.confirm !== true) return res.status(400).json({ error: 'confirm_required' });
+  res.json({ solution: game.revealSolution(L.id), debrief: L.content.debrief });
+});
+
+api.get('/levels/:id/debrief', (req, res) => {
+  const L = levelOr404(req, res); if (!L) return;
+  if (!game.debriefAvailable(L.id)) return res.status(403).json({ error: 'not_yet', message: 'Complete the level or reveal the solution first.' });
+  res.json({ debrief: L.content.debrief });
+});
+
+api.get('/levels/:id/reset-scope', async (req, res, next) => {
+  try {
+    const L = levelOr404(req, res); if (!L) return;
+    await ensureProvisioned(L.n);
+    const r = await call('scope', { level: L.n, instance: game.fingerprint(L.n), secrets: game.secretsFor(L.n) });
+    res.json(r);
+  } catch (e) { next(e); }
+});
+
+api.post('/levels/:id/reset', async (req, res, next) => {
+  try {
+    const L = levelOr404(req, res); if (!L) return;
+    if (req.body?.confirm !== true) return res.status(400).json({ error: 'confirm_required' });
+    const r = await withLabLock(() => call('reset', { level: L.n, instance: game.fingerprint(L.n), secrets: game.secretsFor(L.n) }));
+    game.noteReset(L.id);
+    res.json({ ok: true, scope: r.scope, progressKept: true });
+  } catch (e) { next(e); }
+});
+
+api.get('/levels/:id/health', async (req, res) => {
+  const L = levelOr404(req, res); if (!L) return;
+  const checks = [];
+  checks.push({ id: 'app', label: 'Web app is running', category: 'infrastructure', status: 'ok', detail: '' });
+  try {
+    db.prepare('SELECT 1').get();
+    checks.push({ id: 'db', label: 'Progress database is readable', category: 'infrastructure', status: 'ok', detail: '' });
+  } catch (e) {
+    checks.push({ id: 'db', label: 'Progress database is readable', category: 'infrastructure', status: 'fail', detail: e.message });
+  }
+  let labReply = null;
+  try {
+    await ensureProvisioned(L.n);
+    labReply = await call('health', { level: L.n });
+    checks.push({ id: 'lab_socket', label: 'Lab container answers on its control socket', category: 'infrastructure', status: 'ok', detail: '' });
+    checks.push(...labReply.checks);
+  } catch (e) {
+    checks.push({
+      id: 'lab_socket', label: 'Lab container answers on its control socket', category: 'infrastructure', status: 'fail',
+      detail: `${e.message}. Is the lab container running? Try: docker compose ps`,
+    });
+  }
+  const worst = (cat, st) => checks.some((c) => c.category === cat && c.status === st);
+  let verdict = 'healthy';
+  if (worst('infrastructure', 'fail')) verdict = 'infrastructure_problem';
+  else if (worst('restriction', 'fail')) verdict = 'lab_fault';
+  else if (checks.some((c) => c.status === 'changed')) verdict = 'learner_modified';
+  else if (checks.some((c) => c.status === 'unknown')) verdict = 'unknown';
+  res.json({ verdict, checks, sessions: labReply?.sessions ?? [], userProcesses: labReply?.user_processes ?? null });
+});
+
+api.post('/reset-all', async (req, res, next) => {
+  try {
+    if (req.body?.confirm !== 'RESET ALL PROGRESS') return res.status(400).json({ error: 'confirm_required' });
+    const r = game.resetAll();
+    await syncLab();
+    res.json({ ok: true, backup: path.basename(r.backup) });
+  } catch (e) { next(e); }
+});
+
+api.get('/settings', (_req, res) => res.json(game.settings()));
+api.put('/settings', (req, res) => {
+  try { res.json(game.saveSettings(req.body || {})); } catch (e) { res.status(400).json({ error: 'bad_setting', message: e.message }); }
+});
+
+api.use((_req, res) => res.status(404).json({ error: 'not_found' }));
+api.use((err, _req, res, _next) => {
+  if (err instanceof LabUnavailable) {
+    return res.status(503).json({ error: 'lab_unavailable', category: 'infrastructure', message: err.message });
+  }
+  if (err?.type === 'entity.parse.failed') return res.status(400).json({ error: 'bad_json' });
+  console.error('api error:', err?.stack || err);
+  res.status(500).json({ error: 'internal' });
+});
+app.use('/api', api);
+app.use((_req, res) => res.status(404).type('text').send('Not found'));
+
+// ------------------------------------------------------------------ websocket
+const server = http.createServer(app);
+const wss = new WebSocketServer({ noServer: true, maxPayload: 1 << 20 });
+const WS_DENY = (socket, code, text) => { socket.write(`HTTP/1.1 ${code} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`); socket.destroy(); };
+const clamp = (v, lo, hi, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
+
+server.on('upgrade', (req, socket, head) => {
+  socket.on('error', () => {});
+  if (!ALLOWED_HOSTS.has(req.headers.host)) return WS_DENY(socket, 421, 'Misdirected Request');
+  if (!ALLOWED_ORIGINS.has(req.headers.origin || '')) return WS_DENY(socket, 403, 'Forbidden');
+  if (!hasSession(req)) return WS_DENY(socket, 401, 'Unauthorized');
+  const url = new URL(req.url, 'http://localhost');
+  if (url.pathname !== '/ws/terminal') return WS_DENY(socket, 404, 'Not Found');
+  const id = url.searchParams.get('level') || '';
+  const role = url.searchParams.get('role') || 'target';
+  const n = levelNumber(id);
+  if (n === null || !BY_ID.has(id) || !game.isUnlocked(id)) return WS_DENY(socket, 403, 'Forbidden');
+  const params = {
+    n, role, cols: clamp(url.searchParams.get('cols'), 10, 500, 80), rows: clamp(url.searchParams.get('rows'), 2, 200, 24),
+    term: url.searchParams.get('term') || 'xterm-256color',
+  };
+  wss.handleUpgrade(req, socket, head, (ws) => handleTerminal(ws, params));
+});
+
+async function handleTerminal(ws, { n, role, cols, rows, term }) {
+  let att;
+  const sendJson = (o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
+  try {
+    await ensureProvisioned(n);
+    att = await attach({ level: n, role, cols, rows, term }, {
+      onData: (d) => { if (ws.readyState === 1) ws.send(d, { binary: true }); },
+      onCtrl: (m) => {
+        if (m.evicted) { sendJson({ t: 'evicted' }); ws.close(4001, 'evicted'); }
+        else if (m.replay_done) sendJson({ t: 'replayed' });
+      },
+      onExit: (info) => { sendJson({ t: 'exit', ...info }); setTimeout(() => ws.close(1000, 'exit'), 100); },
+      onClose: () => { if (ws.readyState === 1) ws.close(1011, 'lab connection closed'); },
+    });
+  } catch (e) {
+    const unavailable = e instanceof LabUnavailable;
+    sendJson({ t: 'error', error: unavailable ? 'lab_unavailable' : (e.message || 'attach_failed'), message: e.message });
+    ws.close(1011, 'attach failed');
+    return;
+  }
+  sendJson({ t: 'session', created: att.created, bootId: att.bootId, level: `L${String(n).padStart(2, '0')}`, role });
+  att.start();
+  ws.on('message', (data, isBinary) => {
+    if (isBinary) return;
+    let m; try { m = JSON.parse(data.toString()); } catch { return; }
+    if (m.t === 'in' && typeof m.d === 'string' && m.d.length <= 1 << 20) att.input(m.d);
+    else if (m.t === 'resize') att.resize(clamp(m.cols, 10, 500, 80), clamp(m.rows, 2, 200, 24));
+  });
+  ws.on('close', () => att.close());
+  ws.on('error', () => att.close());
+}
+
+server.listen(INTERNAL_PORT, '0.0.0.0', () => {
+  console.log(`shellladder app listening on :${INTERNAL_PORT} (published to 127.0.0.1:${PUBLIC_PORT} by compose)`);
+});
+
+function shutdown() {
+  console.log('app shutting down');
+  clearInterval(syncTimer);
+  for (const c of wss.clients) c.close(1001, 'server stopping');
+  server.close(() => { try { db.close(); } catch { /* ignore */ } process.exit(0); });
+  setTimeout(() => process.exit(0), 3000).unref();
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);

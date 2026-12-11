@@ -1,0 +1,11 @@
+import { newClient, openTerm, check, finish } from './lib.mjs';
+const c = await newClient();
+const st = await c.get('/state');
+console.log('state', JSON.stringify(st.json).slice(0, 300));
+const t = await openTerm(c);
+console.log('session', t.session);
+const r = await t.run('id -un; pwd; ls -l');
+console.log(JSON.stringify(r));
+check('shell is rung00', /rung00/.test(r.out));
+await t.close();
+finish('smoke');

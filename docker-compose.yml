@@ -1,0 +1,79 @@
+# ShellLadder. Local only. Nothing here is privileged, nothing mounts the Docker socket or host folders.
+name: shellladder
+
+services:
+  lab:
+    build: ./lab
+    image: shellladder-lab:dev
+    hostname: lab
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 15s
+    networks: [labnet]            # internal network: no route to the internet, no published ports
+    cap_drop: [ALL]
+    cap_add:                      # minimum for a root agent that switches to learner UIDs
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - FSETID
+      - KILL
+      - SETGID
+      - SETUID
+      - SYS_CHROOT               # sshd privilege separation (used by later levels)
+      - AUDIT_WRITE
+      - NET_BIND_SERVICE
+    # NOTE: no `no-new-privileges` and no nosuid mounts on purpose. Setuid levels depend on it.
+    pids_limit: 1024
+    mem_limit: 1g
+    memswap_limit: 1g
+    cpus: 2.0
+    ulimits:
+      nofile: 4096
+    volumes:
+      - ctl:/run/ladder           # unix socket + token, root:11900 0750
+      - work:/work                # learner scratch space, survives rebuilds
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import socket,sys; s=socket.socket(socket.AF_UNIX); s.settimeout(3); s.connect('/run/ladder/ctl.sock')"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 5s
+
+  app:
+    build: ./app
+    image: shellladder-app:dev
+    restart: unless-stopped
+    user: "11900:11900"
+    read_only: true
+    tmpfs: ["/tmp:size=16m,mode=1777,nosuid,nodev,noexec"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 256m
+    environment:
+      LADDER_PORT: "${LADDER_PORT:-8470}"
+    ports:
+      - "127.0.0.1:${LADDER_PORT:-8470}:8470"   # localhost only
+    networks: [front]
+    volumes:
+      - ctl:/run/ladder
+      - data:/data                # SQLite progress, master secret, backups
+    depends_on:
+      lab:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8470/healthz',{headers:{host:'localhost:8470'}}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 5s
+
+networks:
+  labnet:
+    internal: true
+  front: {}
+
+volumes:
+  ctl: {}
+  data: {}
+  work: {}

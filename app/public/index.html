@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ShellLadder</title>
+  <link rel="stylesheet" href="/vendor/xterm/xterm.css">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <a class="skip" href="#terminal-host">Skip to terminal</a>
+  <header class="top">
+    <div class="brand">
+      <h1>ShellLadder</h1>
+      <p class="sub">A local Linux training lab, inspired by OverTheWire Bandit. Not affiliated with it.</p>
+    </div>
+    <div id="lab-chip" class="chip" role="status" aria-live="polite">Checking lab…</div>
+  </header>
+
+  <div class="layout">
+    <nav id="level-nav" aria-label="Levels" class="nav"></nav>
+
+    <main class="main">
+      <section id="objective" class="card" aria-labelledby="mission-title"></section>
+
+      <section class="card term-card" aria-labelledby="term-title">
+        <div class="term-bar">
+          <h2 id="term-title">Terminal</h2>
+          <span id="term-label" class="label"></span>
+          <span id="term-status" class="chip" role="status" aria-live="polite">Not connected</span>
+          <span class="spacer"></span>
+          <label class="inline">Text size
+            <button id="font-minus" type="button" aria-label="Smaller text">A−</button>
+            <button id="font-plus" type="button" aria-label="Larger text">A+</button>
+          </label>
+          <label class="inline">Height
+            <select id="term-height" aria-label="Terminal height">
+              <option value="compact">Compact</option>
+              <option value="normal">Normal</option>
+              <option value="tall">Tall</option>
+            </select>
+          </label>
+        </div>
+        <div id="term-banner" class="banner" hidden></div>
+        <div id="terminal-host" class="term-host" tabindex="-1"></div>
+        <p class="hint-line">Select text to copy it. <kbd>Ctrl</kbd>+<kbd>C</kbd> copies when text is selected, otherwise it interrupts the program. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> or the normal paste shortcut pastes.</p>
+      </section>
+
+      <section id="mission" class="card" aria-label="Study aids, hints, submission and lab tools"></section>
+
+      <section id="after" class="card" hidden aria-labelledby="after-title"></section>
+
+      <details class="card" id="tools">
+        <summary>Settings and tools</summary>
+        <div class="tools-grid">
+          <div>
+            <h3>Clipboard test</h3>
+            <p>Paste or type here to see hidden whitespace. Nothing here is sent anywhere.</p>
+            <input id="clip-input" type="text" autocomplete="off" spellcheck="false" aria-label="Clipboard test field">
+            <pre id="clip-view" class="clip-view" aria-live="polite"></pre>
+          </div>
+          <div>
+            <h3>Reset all progress</h3>
+            <p>Starts the whole game over with new credentials. A backup of your progress is saved first. Files in <code>/work</code> are kept.</p>
+            <label for="reset-all-confirm">Type <code>RESET ALL PROGRESS</code> to enable the button.</label>
+            <input id="reset-all-confirm" type="text" autocomplete="off" spellcheck="false">
+            <button id="reset-all-btn" type="button" class="danger" disabled>Reset all progress</button>
+            <p id="reset-all-msg" role="status"></p>
+          </div>
+        </div>
+      </details>
+    </main>
+  </div>
+
+  <dialog id="dlg" aria-labelledby="dlg-title">
+    <h2 id="dlg-title"></h2>
+    <div id="dlg-body"></div>
+    <div class="dlg-actions" id="dlg-actions"></div>
+  </dialog>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

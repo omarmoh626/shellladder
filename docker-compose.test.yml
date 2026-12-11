@@ -1,0 +1,5 @@
+# Test overlay: mounts the test scripts read-only into the app container. Used by tests/run.sh.
+services:
+  app:
+    volumes:
+      - ./tests:/tests:ro

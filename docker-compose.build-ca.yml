@@ -1,0 +1,11 @@
+# Optional overlay for networks that inspect TLS (corporate proxy, some antivirus).
+# The proxy's CA bundle is given to the build as a secret. It is not copied into the image.
+#   EXTRA_CA_FILE=/path/to/ca-bundle.crt docker compose -f docker-compose.yml -f docker-compose.build-ca.yml build
+# On Windows PowerShell:  $env:EXTRA_CA_FILE="C:\path\ca.crt"; docker compose -f docker-compose.yml -f docker-compose.build-ca.yml build
+services:
+  app:
+    build:
+      secrets: [extra_ca]
+secrets:
+  extra_ca:
+    file: ${EXTRA_CA_FILE:?set EXTRA_CA_FILE to the CA bundle path}
