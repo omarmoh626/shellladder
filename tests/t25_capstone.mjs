@@ -44,6 +44,10 @@ const noCode = (r) => r.status !== 0 && r.code === null && !CODE32.test(r.text);
   check('E13 does not exist (404 unknown_level): the capstone never takes a number from the E series', e13.status === 404 && e13.json?.error === 'unknown_level', `${e13.status} ${JSON.stringify(e13.json)}`);
   const w13 = await tryUpgrade({ origin: ORIGIN, cookie: c.cookie, path: '/ws/terminal?level=E13&role=target' });
   check('E13 has no terminal either', w13 !== 101 && w13 !== 200 && w13 !== undefined, String(w13));
+  for (const id of ['P09', 'V00', 'V07', 'E00', 'E13', 'C35', 'X01']) {
+    const u = await c.get(`/levels/${id}`);
+    check(`${id} does not exist: 404 unknown_level, no "planned for a later milestone" promise`, u.status === 404 && u.json?.error === 'unknown_level' && !/planned|not built/i.test(JSON.stringify(u.json)), `${u.status} ${JSON.stringify(u.json)}`);
+  }
   const l34 = await c.get('/levels/L34');
   check('there is no official level 34: the page says so (404 no_such_level)', l34.status === 404 && l34.json?.error === 'no_such_level' && /no official level 34/i.test(l34.json?.message || ''), `${l34.status} ${JSON.stringify(l34.json)}`);
   const w34 = await tryUpgrade({ origin: ORIGIN, cookie: c.cookie, path: '/ws/terminal?level=L34&role=target' });

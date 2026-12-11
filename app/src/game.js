@@ -69,7 +69,7 @@ export class Game {
     const r = this.row(id);
     const impl = this.isImplemented(id);
     if (!this.isUnlocked(id)) return 'locked';
-    if (!impl) return 'not-built';
+    if (!impl) return 'unknown';        // no caller passes an unregistered id; nothing is "planned": everything in the roadmap is built
     return r?.completed_at ? 'completed' : 'available';
   }
   progressView(id) {

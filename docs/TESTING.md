@@ -1,7 +1,7 @@
 # Testing
 
 ```bash
-tests/run.sh                 # everything, ~6 minutes after the first build
+tests/run.sh                 # everything, 19 sections; roughly 30-40 minutes after the first build (the D batches added most of it)
 SKIP_BROWSER=1 tests/run.sh  # without Playwright
 ```
 

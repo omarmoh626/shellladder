@@ -113,7 +113,8 @@ api.use(express.json({ limit: '16kb' }));
 function levelOr404(req, res) {
   const id = req.params.id;
   const n = missionNumber(id);
-  if (n === null) { res.status(404).json({ error: 'unknown_level' }); return null; }
+  // An id that looks right but is not registered (P09, V07, E13, ...) does not exist: say so, never "planned" (everything planned is built).
+  if (n === null || (!isLadder(id) && !BY_ID.has(id))) { res.status(404).json({ error: 'unknown_level' }); return null; }
   if (isLadder(id) && !BY_ID.has(id)) {
     res.status(404).json({ error: 'no_such_level', message: `There is no official level ${n}: the official chain ends at level 33. ShellLadder's original capstone is a separate mission.` });
     return null;
@@ -122,7 +123,6 @@ function levelOr404(req, res) {
     const note = BY_ID.get(id)?.unlock?.note;
     res.status(403).json({ error: 'locked', message: note || 'Finish the previous level first.' }); return null;
   }
-  if (!BY_ID.has(id)) { res.status(409).json({ error: 'not_built', message: 'This level is not built yet. It is planned for a later milestone.' }); return null; }
   return { id, n, content: BY_ID.get(id) };
 }
 
