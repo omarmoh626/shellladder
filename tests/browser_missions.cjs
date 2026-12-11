@@ -60,6 +60,18 @@ const check = (n, c, d = '') => { c ? (pass++, console.log('  PASS  ' + n)) : (f
   check('the terminal is a real login as prac00 with the sample files', /prac00/.test(await rows()));
   await page.screenshot({ path: `${OUT}/missions-1-sandbox.png`, fullPage: true });
 
+  console.log('\n== P00 pipelines, stage by stage');
+  check('the optional pipelines block is closed until asked for', (await page.evaluate(() => document.getElementById('demos').open)) === false);
+  await page.click('#demos summary');
+  await page.waitForSelector('.demo-stage', { timeout: 15000 });
+  check('opening it shows the first pipeline, five stages, each with an explanation and real output',
+    (await page.locator('.demo-stage').count()) === 5 && /\d+\.\d+\.\d+\.\d+/.test(await page.locator('.demo-result').first().innerText()) && (await page.locator('.demo-stage p').nth(1).innerText()).length > 20, await page.locator('#demo-out').innerText());
+  check('it says the output is real and suggests trying your own version first', /output is real/.test(await page.locator('#demo-out').innerText()) && /Try your own version/.test(await page.locator('#demo-out').innerText()));
+  await page.selectOption('#demo-pick', 'archive-peek');
+  await page.waitForFunction(() => document.querySelectorAll('.demo-stage').length === 2);
+  check('choosing another question shows its stages; the archive holds 2 entries', (await page.locator('.demo-result').last().innerText()).trim() === '2', await page.locator('#demo-out').innerText());
+  await page.screenshot({ path: `${OUT}/missions-1b-pipelines.png`, fullPage: true });
+
   console.log('\n== P03 practice exercise');
   await open('Practice P03'); await connected();
   const t3 = await page.locator('#objective').innerText();

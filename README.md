@@ -49,7 +49,7 @@ Docker named volumes (they survive `stop`, `restart`, `repair`, rebuilds):
 | `shellladder_work` | your `/work` files |
 | `shellladder_ctl` | control socket (recreated each start) |
 
-Only `scripts\wipe-everything.bat` (or `docker compose down -v`) deletes them. Automatic database backups are made before schema migrations and before *Reset all progress*. A manual backup/restore command is planned for Milestone C.
+Only `scripts\wipe-everything.bat` (or `docker compose down -v`) deletes them. Automatic database backups are made before schema migrations and before *Reset all progress*. Manual backup and restore: `scripts\backup.bat` and `scripts\restore.bat` (Linux: `scripts/backup.sh`, `scripts/restore.sh`), see `docs/BACKUP.md`.
 
 ## Safety model in one paragraph
 

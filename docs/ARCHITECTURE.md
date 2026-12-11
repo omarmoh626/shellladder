@@ -37,6 +37,8 @@ Besides the ladder, the lab hosts missions that are not part of the official cha
 
 What differs from a ladder level: a practice or variation mission has no "next" account and hands out no ladder credential. It is given two derived values per seed, `own` (the account password) and `answer` (what the learner submits): `derive('side-own' | 'side-answer', number, instance)`. The instance is `epoch*1000 + seed counter`, so a new seed changes the data without touching ladder credentials, and `reset-all` changes everything. The expected-denial health checks of these accounts use `rung01` as the stand-in for ladder data: a practice account must not read it.
 
+P00's "pipelines, stage by stage" view adds no operation to the lab protocol. The fixed pipeline texts live in `lab/agent/levels/m100.py` (`DEMOS`); the module runs each prefix for real as `prac00` while it provisions the practice area (fixed argv, 10 s limit), keeps the first lines of each output in a root-only file (`/var/lib/ladder-practice/p00-demos.json`, mode 0600), and returns them as an extra `demos` field of the existing `scope` operation. The app route `GET /demos` joins them with the explanations in `app/src/content/demos.js` and refuses to show a pipeline whose stage count differs. Nothing a learner types reaches the lab.
+
 `sshd` allows only `rung* bench git* prac05t var03t var04t var05t` to log in. The service host `portsvc.py` gained one listener kind, `callback` (P06): it reads one port number and connects back to that port on 127.0.0.1 to send a fixed line; it refuses ports below 1024 and its own port. P02's `noisy` is a setuid helper (owner `ladsvc`, group `prac02`, mode 4750, on the image file system like the other helpers) whose only job is to print.
 
 ## Credentials

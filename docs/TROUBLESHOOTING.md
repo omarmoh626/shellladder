@@ -22,7 +22,7 @@ Run `scripts\status.bat` first (or `docker compose ps` and `docker compose logs 
 ## Resetting
 
 - One level: **Reset this level** (progress kept).
-- Whole game: *Settings and tools → Reset all progress* (backup first; credentials change; `/work` kept).
+- Whole game: *Settings and tools → Reset all progress* (an automatic backup of the database is made first; credentials change; `/work` kept). To keep a copy of your progress and `/work` files that you can restore later, run `scripts\backup.bat` first; see `docs/BACKUP.md`.
 - Nuclear: `scripts\wipe-everything.bat` (deletes volumes).
 
 ## Logs and backups

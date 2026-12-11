@@ -73,3 +73,11 @@ Six variations repeat a skill from a group of ladder levels, but on data that is
 | V06 | Level 31 | Find a code in a deleted file of a Git history (levels 24–31) | a clone with seven commits, a draft that was added then removed, and a decoy that is still there |
 
 Honest limits. V05 really waits for cron (up to a minute). V01's exactly-one-match rule is checked when the data is generated, so if your search prints two matches, one of your tests is too loose; add the missing property and count the result with `wc -l`.
+
+## Pipelines, stage by stage (practice area P00)
+
+P00 has an optional block "Pipelines, stage by stage". Pick a question about the sample data (for example "Which addresses asked most often?") and the page shows one known way to answer it, one stage at a time: the stage that was added, a short explanation of what it does, the pipeline so far, and what it printed.
+
+The output is real. When the practice area is set up (and again after "Reset this level"), the lab runs every prefix of six fixed pipelines on the sample files as the `prac00` account, with a time limit, and keeps the first ten lines of each result. The page shows that record. Two consequences, stated plainly: the record shows how the files were when they were set up, so it does not change if you damage the files (use it as a reference to compare with your own attempt); and nothing you type is ever run by the page. It does not parse shell syntax and it cannot explain a pipeline of your own; for an error message from your own command, use "Explain this error".
+
+The six pipelines: addresses by number of requests, status codes by count, people per department, a repeated line, the three largest numbers, the number of entries in an archive. Try your own version in the terminal first, then compare.

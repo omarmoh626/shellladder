@@ -12,6 +12,7 @@ import { openDb } from './db.js';
 import { loadMaster, newSessionValue, validSessionValue } from './secrets.js';
 import { Game } from './game.js';
 import { ALL, BY_ID, ROADMAP_NOTE, isLadder, missionId, missionNumber } from './content/index.js';
+import DEMOS from './content/demos.js';
 import { call, attach, LabUnavailable } from './labclient.js';
 import { explainError, buildCard, INVESTIGATION_CARD } from './learn.js';
 
@@ -143,7 +144,7 @@ api.get('/levels/:id', (req, res) => {
     label: c.label || `Level ${c.number}`,
     badge: badgeOf(c),
     ideas: c.ideas || null,
-    hasSubmit: c.kind !== 'sandbox', hasRetry: c.kind !== 'variation' && c.kind !== 'sandbox', hasNewSeed: c.kind === 'variation',
+    hasDemos: c.id === 'P00', hasSubmit: c.kind !== 'sandbox', hasRetry: c.kind !== 'variation' && c.kind !== 'sandbox', hasNewSeed: c.kind === 'variation',
     context: c.context,
     commands: studyHidden ? null : c.commands, concepts: studyHidden ? null : c.concepts, docs: studyHidden ? null : c.docs,
     presentation: { mode, retrying, studyHidden },
@@ -287,6 +288,22 @@ api.post('/levels/:id/retry', async (req, res, next) => {
 });
 
 // A variation again, with different data. Earlier solved seeds stay in the record.
+// Pipelines, stage by stage (practice area P00). The lab really ran every stage when it set up the sample files; the
+// output comes back through the existing `scope` operation. Nothing a learner types is run, and no new operation exists.
+api.get('/demos', async (_req, res, next) => {
+  try {
+    await ensureProvisioned(100);
+    const r = await call('scope', { level: 100, instance: game.fingerprint(100), secrets: game.secretsFor(100) });
+    const real = r.scope?.demos || {};
+    const demos = DEMOS.map((d) => {
+      const rows = real[d.id];
+      if (!Array.isArray(rows) || rows.length !== d.stages.length) return null;   // never show an explanation that does not match what ran
+      return { id: d.id, question: d.question, stages: rows.map((s, i) => ({ added: s.added, command: s.command, total: s.total, lines: s.lines, explain: d.stages[i] })) };
+    }).filter(Boolean);
+    res.json({ directory: '~/sample', shown: 10, demos });
+  } catch (e) { next(e); }
+});
+
 api.post('/levels/:id/new-seed', async (req, res, next) => {
   try {
     const L = levelOr404(req, res); if (!L) return;

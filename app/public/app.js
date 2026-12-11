@@ -224,6 +224,41 @@ function renderNav() {
   nav.append(el('p', { class: 'note', text: overview.roadmap || '' }));
 }
 
+// Optional "pipelines, stage by stage" view of the practice area. The output was produced by really running each stage on the
+// sample files (see docs/LEARNING.md); the page only shows it. Every piece of text is set with textContent.
+function demoBlock() {
+  const out = el('div', { id: 'demo-out', 'aria-live': 'polite' });
+  const pick = el('select', { id: 'demo-pick', 'aria-label': 'Pipeline to look at' });
+  let loaded = false;
+  const show = (demo) => {
+    clear(out);
+    out.append(el('p', { class: 'hint-line', text: 'Each step below is the pipeline so far. The output is real: these commands were run on the sample files as they were set up. Try your own version in the terminal first, then compare.' }));
+    const ol = el('ol', { class: 'demo-stages' });
+    demo.stages.forEach((s, i) => ol.append(el('li', { class: 'demo-stage' },
+      el('p', {}, el('b', { text: `Step ${i + 1} adds: ` }), el('code', { text: s.added })),
+      el('p', {}, rich(s.explain)),
+      el('p', { class: 'hint-line' }, 'Ran so far: ', el('code', { text: s.command })),
+      el('pre', { class: 'demo-result', text: s.lines.length ? s.lines.join('\n') : '(no output)' }),
+      el('p', { class: 'hint-line', text: `${s.total} line${s.total === 1 ? '' : 's'} of output${s.total > s.lines.length ? `, the first ${s.lines.length} shown` : ''}.` }))));
+    out.append(ol);
+  };
+  const load = async () => {
+    if (loaded) return; loaded = true;
+    try {
+      const r = await api('/demos');
+      if (!r.demos.length) { out.append(el('p', { text: 'No pipelines are available right now.' })); return; }
+      for (const d of r.demos) pick.append(el('option', { value: d.id, text: d.question }));
+      pick.addEventListener('change', () => show(r.demos.find((d) => d.id === pick.value)));
+      show(r.demos[0]);
+    } catch (e) { loaded = false; out.append(el('p', { text: `Could not load the pipelines: ${e.message}` })); }
+  };
+  const d = el('details', { id: 'demos' }, el('summary', { text: 'Pipelines, stage by stage (optional)' }),
+    el('p', { text: 'Pick a question about the sample data to see one known way to answer it, one stage at a time, with the real output after each stage.' }),
+    el('label', { for: 'demo-pick', text: 'Question: ' }), pick, out);
+  d.addEventListener('toggle', () => { if (d.open) load(); });
+  return d;
+}
+
 function listBlock(title, items, mono) {
   return el('div', {}, el('h3', { text: title }), el('ul', {}, items.map((i) => el('li', {}, mono ? el('code', { text: i }) : rich(i)))));
 }
@@ -237,6 +272,7 @@ function renderMission() {
       el('span', { class: 'badge', text: c.badge })),
     el('p', {}, rich(c.objective)),
     c.ideas ? el('div', {}, el('h3', { text: 'Questions you could answer with this data' }), el('ul', {}, c.ideas.map((i) => el('li', {}, rich(i))))) : null,
+    c.hasDemos ? demoBlock() : null,
     el('div', { class: 'ctx', 'aria-label': 'Where you are' },
       el('span', {}, el('b', { text: 'Host ' }), el('code', { text: c.context.host })),
       el('span', {}, el('b', { text: 'User ' }), el('code', { text: c.context.user })),

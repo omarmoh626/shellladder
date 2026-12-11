@@ -113,3 +113,10 @@ textarea.err-in { width: 100%; min-height: 4.5rem; font-family: var(--mono); }
 input[type=number] { width: 5rem; }
 .nav details.side-nav { margin-top: .5rem; border-top: 1px solid var(--line); padding-top: .25rem; }
 .nav details.side-nav summary { cursor: pointer; font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); padding: .4rem .5rem; }
+
+/* Pipelines, stage by stage (practice area) */
+#demos { margin: .75rem 0; }
+#demos summary { cursor: pointer; font-weight: 600; }
+.demo-stages { padding-left: 1.2rem; }
+.demo-stage { margin: .6rem 0 1rem; }
+.demo-result { background: #0d1117; color: #e6edf3; font-family: var(--mono); padding: .5rem .7rem; border-radius: 6px; overflow-x: auto; margin: .3rem 0; white-space: pre; }
