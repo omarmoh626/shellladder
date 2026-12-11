@@ -184,6 +184,10 @@ echo; echo "== 6. original progression: batch 1 (levels 1-8), real mechanics fro
 call POST /reset-all '{"confirm":"RESET ALL PROGRESS"}' >/dev/null; sleep 4
 suite t10_batch1
 
+echo; echo "== 7. original progression: batch 2 (levels 9-16), services, TLS and real key logins"
+call POST /reset-all '{"confirm":"RESET ALL PROGRESS"}' >/dev/null; sleep 4
+suite t11_batch2
+
 echo; echo "=================================================="
 echo "RESULT: $PASS passed, $FAIL failed, ${#SKIPPED[@]} skipped"
 for s in "${SKIPPED[@]:-}"; do [ -n "$s" ] && echo "  skipped: $s"; done

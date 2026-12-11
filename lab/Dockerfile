@@ -19,7 +19,7 @@ RUN rm -f /etc/dpkg/dpkg.cfg.d/excludes \
         man-db manpages manpages-dev less file xxd bsdextrautils diffutils findutils grep sed gawk \
         coreutils tar gzip bzip2 xz-utils netcat-openbsd openssl openssh-server openssh-client git \
         cron procps psmisc iproute2 vim-tiny nano tmux curl ca-certificates python3 sudo acl binutils \
-        nmap net-tools lsof tree jq bc zip unzip dnsutils ncurses-bin \
+        nmap ncat socat telnet net-tools lsof tree jq bc zip unzip dnsutils ncurses-bin \
     && apt-get install -y --reinstall --no-install-recommends coreutils findutils grep sed diffutils \
         tar gzip bzip2 util-linux bash procps \
     && rm -rf /var/lib/apt/lists/*
@@ -27,8 +27,8 @@ RUN rm -f /etc/dpkg/dpkg.cfg.d/excludes \
 COPY create_users.sh /tmp/create_users.sh
 # Fixed IDs: 11000+N for learners. 11900 is reserved for the app container (no lab user shares it).
 RUN sed -i 's/\r$//' /tmp/create_users.sh && sh /tmp/create_users.sh && rm /tmp/create_users.sh \
-    && mkdir -p /etc/ladder_pass /var/lib/ladder /work /run/ladder /opt/ladder-selftest \
-    && chmod 755 /etc/ladder_pass /work && chmod 700 /var/lib/ladder
+    && mkdir -p /etc/ladder_pass /etc/ssh/ladder_keys /var/lib/ladder /work /run/ladder /opt/ladder-selftest \
+    && chmod 755 /etc/ladder_pass /etc/ssh/ladder_keys /work && chmod 700 /var/lib/ladder
 
 # A real OpenSSH server for the levels that need one, and the login shell level 26 is built around.
 COPY etc/sshd_ladder.conf /etc/ssh/sshd_config.d/10-ladder.conf
@@ -36,6 +36,7 @@ COPY etc/showtext /usr/local/bin/showtext
 RUN sed -i 's/\r$//' /etc/ssh/sshd_config.d/10-ladder.conf /usr/local/bin/showtext \
     && chmod 755 /usr/local/bin/showtext \
     && sed -E -i 's/^session[[:space:]]+required[[:space:]]+pam_loginuid.so/session optional pam_loginuid.so/' /etc/pam.d/sshd /etc/pam.d/cron \
+    && sed -i '/pam_motd/d' /etc/pam.d/sshd \
     && mkdir -p /run/sshd \
     && sshd -t
 

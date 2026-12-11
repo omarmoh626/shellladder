@@ -21,7 +21,7 @@ export default {
   ],
   docs: [
     { label: 'man file', why: 'how file decides what a file contains' },
-    { label: 'man reset', why: 'the command that restores a confused terminal' },
+    { label: 'reset', why: 'the command that restores a confused terminal. This lab has no manual page for it: type it, press Enter and wait a moment' },
     { label: 'man bash', why: 'section Pathname Expansion, for matching several names at once' },
   ],
   hints: [

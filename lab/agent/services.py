@@ -100,7 +100,20 @@ def ensure(name, cfg, tls=False):
     procs[name] = _spawn(["python3", "-I", f"{SVC_SCRIPT_DIR}/portsvc.py", path])
     svc_state[name] = {"cfg_hash": h, "ports": [s["port"] for s in cfg["listeners"]]}
     log.info("service %s started pid=%d ports=%s", name, procs[name].pid, svc_state[name]["ports"])
+    _wait_listening(name, svc_state[name]["ports"])
     return True
+
+
+def _wait_listening(name, ports, seconds=8.0):
+    """A level is only 'ready' once its ports answer; otherwise the first learner command can race the start-up."""
+    deadline = time.monotonic() + seconds
+    pending = list(ports)
+    while pending and time.monotonic() < deadline:
+        pending = [p for p in pending if not port_open(p, timeout=0.3)]
+        if pending:
+            time.sleep(0.1)
+    if pending:
+        log.warning("service %s: ports %s not listening after %.0f s", name, pending, seconds)
 
 
 def stop(name):

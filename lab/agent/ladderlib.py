@@ -15,7 +15,9 @@ import random
 import re
 import shutil
 import signal
+import stat
 import subprocess
+import tempfile
 import time
 
 STATE_DIR = "/var/lib/ladder"
@@ -25,6 +27,7 @@ WORK_ROOT = "/work"
 SKEL = "/etc/skel"
 SECRET_RE = re.compile(r"^[A-Za-z0-9]{32}$")
 UID_BASE = 11000
+TEMP_DIRS = ("/tmp", "/var/tmp", "/dev/shm")
 
 
 def user_name(n):
@@ -378,6 +381,67 @@ class LevelCtx:
             raise RuntimeError(f"{argv[0]} failed ({r.returncode}): {r.stderr.strip()[:300]}")
         return r.stdout
 
+    def make_ssh_key(self, for_user):
+        """Create a fresh ed25519 key pair for `for_user`. The public half is written to the root-owned file
+        sshd reads for that user (a learner cannot edit it); the private half is returned as text."""
+        d = tempfile.mkdtemp(prefix="key-", dir=STATE_DIR)
+        try:
+            subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", f"shellladder {for_user}", "-f", f"{d}/k"],
+                           check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            with open(f"{d}/k") as f:
+                private = f.read()
+            with open(f"{d}/k.pub") as f:
+                public = f.read()
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+        self.sys_write(f"/etc/ssh/ladder_keys/{for_user}", public, "root", "root", 0o644)
+        return private
+
+    def clean_temp(self, user=None):
+        """Remove what a user (default: this level's user) left in the shared temporary directories.
+        Never follows symlinks."""
+        uid = uid_of(user) if user else self.uid
+        for d in TEMP_DIRS:
+            try:
+                dfd = open_dir_nofollow(d)
+            except OSError:
+                continue
+            try:
+                with os.scandir(dfd) as it:
+                    names = [e.name for e in it]
+                for name in names:
+                    try:
+                        st = os.lstat(name, dir_fd=dfd)
+                        if st.st_uid != uid:
+                            continue
+                        if stat.S_ISDIR(st.st_mode):
+                            sub = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=dfd)
+                            try:
+                                if os.fstat(sub).st_uid != uid:
+                                    continue
+                                os.fchmod(sub, 0o700)
+                                _wipe_fd(sub)
+                            finally:
+                                os.close(sub)
+                            os.rmdir(name, dir_fd=dfd)
+                        else:
+                            os.unlink(name, dir_fd=dfd)
+                    except (FileNotFoundError, NotADirectoryError):
+                        continue
+            finally:
+                os.close(dfd)
+
+    def reset_role_home(self, name):
+        """Empty another account's home (a role terminal such as `bench`) and restore its skeleton files."""
+        pw = pwd.getpwnam(name)
+        wipe_dir_contents(pw.pw_dir)
+        for entry in os.listdir(SKEL):
+            src = os.path.join(SKEL, entry)
+            if os.path.isfile(src) and not os.path.islink(src):
+                with open(src, "rb") as f:
+                    safe_write(pw.pw_dir, entry, f.read(), pw.pw_uid, pw.pw_gid, 0o644)
+        self.clean_temp(name)
+
     def service(self, name, cfg, tls=False):
         self.services.append((name, cfg, tls))
 
@@ -486,7 +550,8 @@ def disk_usage_ok(path="/", min_free_mb=100):
 
 def std_scope(ctx, recreated=(), ended=(), kept=()):
     return {
-        "recreated": [f"{ctx.home} (everything inside, including files you created)", *recreated],
+        "recreated": [f"{ctx.home} (everything inside, including files you created)",
+                      f"removed: files and folders owned by {ctx.user} in /tmp, /var/tmp and /dev/shm", *recreated],
         "ended": [f"all processes owned by {ctx.user}, including open terminals for this level", *ended],
         "kept": [f"/work/{ctx.user} (your persistent scratch directory)",
                  "your progress, hints used and completion records", "other levels", *kept],

@@ -6,7 +6,7 @@ unprivileged service user. Learners cannot read this file or the configuration.
 
 Listener kinds (each listener is one TCP port on 127.0.0.1):
   password  one line in; if it equals `expect`, answer with `reply`, otherwise a short refusal
-  echo      every line sent is sent straight back
+  echo      every byte sent is sent straight back
   key       like `password`, but the answer is `reply` (a private key) after a "Correct!" line
   pin       lines of "<password> <4 digits>"; the connection stays open for further tries
 """
@@ -63,15 +63,26 @@ def make_handler(spec, tls_ctx, sem):
                 except OSError:
                     pass
 
-        def lines(self, conn):
+        def lines(self, conn, grace=None):
+            """Yield input lines. With `grace`, bytes that arrive without a newline and are followed by silence for
+            that many seconds count as a line (so a probe that sends no newline is answered instead of left waiting)."""
             buf = b""
             while True:
                 while b"\n" in buf:
                     line, buf = buf.split(b"\n", 1)
                     yield line.rstrip(b"\r").decode("utf-8", "replace")
                 try:
+                    if buf and grace:
+                        conn.settimeout(grace)
                     chunk = conn.recv(4096)
-                except (socket.timeout, OSError, ssl.SSLError):
+                except socket.timeout:
+                    if buf:
+                        yield buf.rstrip(b"\r").decode("utf-8", "replace")
+                        buf = b""
+                        conn.settimeout(IDLE)
+                        continue
+                    return
+                except (OSError, ssl.SSLError):
                     return
                 if not chunk:
                     if buf:   # input that ended without a newline still counts as a line
@@ -83,15 +94,18 @@ def make_handler(spec, tls_ctx, sem):
 
         def serve(self, conn):
             if kind in ("password", "key"):
-                for line in self.lines(conn):
+                for line in self.lines(conn, grace=0.4):
                     if line.strip() == spec["expect"]:
                         conn.sendall((spec["reply"]).encode())
                     else:
                         conn.sendall(spec.get("refuse", "Wrong. Send this level's password as one line.\n").encode())
                     return
             elif kind == "echo":
-                for line in self.lines(conn):
-                    conn.sendall((line + "\n").encode())
+                while True:      # a real echo service: every byte comes straight back
+                    data = conn.recv(4096)
+                    if not data:
+                        return
+                    conn.sendall(data)
             elif kind == "pin":
                 conn.sendall(spec["banner"].encode())
                 for line in self.lines(conn):

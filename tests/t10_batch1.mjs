@@ -151,10 +151,10 @@ await level(8, async (t) => {
   return code;
 });
 
-console.log('\nLevel 9 is not built yet');
+console.log('\nAfter level 8');
 const st = (await c.get('/state')).json;
-check('after level 8 the next level is unlocked but honestly "not built"', st.pendingNext?.id === 'L09' && st.pendingNext.state === 'not-built');
-check('opening it says not built (409), not a fake shell', (await c.get('/levels/L09')).status === 409);
+check('after level 8 the next level (9) is unlocked and not completed', st.levels.find((l) => l.id === 'L09')?.state === 'available');
+check('and its detail opens (it is built in batch 2)', (await c.get('/levels/L09')).status === 200);
 
 console.log('\nFresh instances: reset everything twice and solve levels 1-8 again with the same one-line solutions');
 for (let round = 1; round <= 2; round++) {

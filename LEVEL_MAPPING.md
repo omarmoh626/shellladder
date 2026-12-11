@@ -25,14 +25,14 @@ Official baseline read: **2026-12-11** (spec said 2026-12-10).
 | 6 → 7 | L06 | bandit7 | verified-official | batch 1: implemented | Target `rung07.dat` somewhere under a random location (owner rung07, group rung06, 0640, 33 bytes) plus decoys that match two of the three properties. `find /` prints many permission errors: the learner has to deal with stderr (`2>/dev/null`). |
 | 7 → 8 | L07 | bandit8 | verified-official | batch 1: implemented | `data.txt`, 6000 lines of `word<TAB>code`. Decoys: million, millions, billionth, thousandth. One line starts with `millionth`. |
 | 8 → 9 | L08 | bandit9 | verified-official | batch 1: implemented | `data.txt` with 10001 lines: 1000 distinct codes each repeated 10 times, plus one unique line, shuffled. `uniq` only compares neighbours, so `sort` first. |
-| 9 → 10 | L09 | bandit10 | not-yet-read | todo (B) | |
-| 10 → 11 | L10 | bandit11 | not-yet-read | todo (B) | |
-| 11 → 12 | L11 | bandit12 | not-yet-read | todo (B) | |
-| 12 → 13 | L12 | bandit13 | not-yet-read | todo (B) | |
-| 13 → 14 | L13 | bandit14 | not-yet-read | todo (B) | needs real sshd + workbench client |
-| 14 → 15 | L14 | bandit15 | not-yet-read | todo (B) | |
-| 15 → 16 | L15 | bandit16 | not-yet-read | todo (B) | |
-| 16 → 17 | L16 | bandit17 | not-yet-read | todo (B) | |
+| 9 → 10 | L09 | bandit10 | verified-official | batch 2: implemented | `data.txt` is 18 000 bytes of noise with ten planted strings. Three start with a run of `=`: the code and two decoys that hold words. `file` is made to say plain `data` (the level redraws the noise until it does). `grep` on the file alone only reports "binary file matches". |
+| 10 → 11 | L10 | bandit11 | verified-official | batch 2: implemented | `data.txt` is a base64 text (76-column lines) of one sentence with the code. The code is not in the file in clear text. |
+| 11 → 12 | L11 | bandit12 | verified-official | batch 2: implemented | `data.txt` is the ROT13 form of one sentence with the code. Digits stay as they are (ROT13 touches letters only). |
+| 12 → 13 | L12 | bandit13 | verified-official | batch 2: implemented | `data.txt` is an `xxd` dump of seven stacked layers (gzip, bzip2, tar in a shuffled order, each format at least once) around one sentence with the code. Home is writable here (not on the official server); the tmp directory is the recommended habit. Reset removes the learner's files in /tmp. |
+| 13 → 14 | L13 | bandit14 | verified-official | batch 2: implemented | Real OpenSSH server in the lab (loopback only, port 22), account `rung14` with a root-owned `AuthorizedKeysFile`. The key `sshkey.private` (ed25519, owner rung14, group rung13, 0640) is created per provisioning. No separate hint file: the three in-app hints take that role. |
+| 14 → 15 | L14 | bandit15 | verified-official | batch 2: implemented | Service on 127.0.0.1:30000 run by the unprivileged `ladsvc` user: one line in, the next code out. The service configuration with the codes is root-only. |
+| 15 → 16 | L15 | bandit16 | verified-official | batch 2: implemented | TLS service on 127.0.0.1:30001 with a self-signed certificate (EC, 10 years, kept across restarts). `s_client -quiet` is needed; without it the client reports DONE and the answer is usually lost. The CONNECTED COMMANDS behaviour (Q, R, k, K) is real. |
+| 16 → 17 | L16 | bandit17 | verified-official | batch 2: implemented | Five listeners on random ports in 31000-32000 per instance: three plain echo, one TLS echo, one TLS service that answers with a sentence and a private SSH key for `rung17`. Echo is byte-for-byte, so a TLS echo port keeps the connection open. The key is saved by the learner, so ssh enforces mode 600 (real UNPROTECTED PRIVATE KEY FILE error). |
 | 17 → 18 | L17 | bandit18 | not-yet-read | todo (B) | |
 | 18 → 19 | L18 | bandit19 | not-yet-read | todo (B) | shell startup file; real login shell |
 | 19 → 20 | L19 | bandit20 | not-yet-read | todo (B) | setuid helper |
@@ -96,3 +96,27 @@ Official baseline read: **2026-12-11** (spec said 2026-12-10).
 - Official hosts tell the learner to log in with SSH on every level. Here the browser opens the terminal for the unlocked level.
 - Official file names and sizes were matched where the page states them (`-`, `--spaces in this filename--`, `inhere`, 1033 bytes, 33 bytes). Everything else (number of files, decoys, location of the 33-byte file, line counts) is my own design; the official pages do not state those internals.
 - On the official server L06 hides the file among system directories. Here the file lives under `/srv`, `/opt` and similar locations that the lab image really has, with decoys beside it.
+
+## Batch 2 detail: 9 → 10 … 16 → 17 (L09–L16)
+
+**Official facts read 2026-12-11** (own-word summaries; no official wording or passwords copied)
+- Page `bandit10` (9 → 10): the password is one of the few human-readable strings in data.txt, preceded by several equals signs.
+- Page `bandit11` (10 → 11): data.txt contains base64-encoded data.
+- Page `bandit12` (11 → 12): data.txt has its letters rotated by 13 positions.
+- Page `bandit13` (12 → 13): data.txt is a hexdump of a file that was compressed repeatedly; work in a mktemp -d directory under /tmp.
+- Page `bandit14` (13 → 14): the next password is in a file only the next user can read; you get a private SSH key for that user, and a hint file in the home.
+- Page `bandit15` (14 → 15): submit the current password to port 30000 on localhost to get the next one.
+- Page `bandit16` (15 → 16): the same on port 30001, using SSL/TLS; the page warns about the DONE, RENEGOTIATING and KEYUPDATE messages of s_client.
+- Page `bandit17` (16 → 17): one port in 31000-32000 gives the next credentials when sent the current password; find which ports listen, which speak TLS; the others echo.
+
+**Local implementation**
+- Levels 9–12 are single files in the home (owner next user, group this user, 0640). Levels 10–12 do not contain the next code in clear text, so the "readable copies" test expects zero verbatim copies.
+- Levels 13 and 16 use a real key against the real sshd. The public key is installed in `/etc/ssh/ladder_keys/<user>` (root-owned, not editable by a learner). The terminal itself is the normal `rungNN` terminal; the key is the puzzle step, not the entry.
+- Levels 14–16 use `portsvc.py` run as `ladsvc` (UID 11800). The agent waits until the ports answer before provisioning returns, so the first command cannot race the start-up.
+- `ssh` first-connection question, `known_hosts`, `UNPROTECTED PRIVATE KEY FILE` and `s_client` quirks are real behaviour of the installed tools, not text written by this project.
+
+**Known differences**
+- The official page for 13 → 14 says a hint file is in the home directory. There is none here: the app has three revealable hints.
+- The official host serves SSH on a non-standard port (see the level 0 page). This lab uses the standard port 22 on its loopback address, reachable only from inside the lab.
+- Official 15 → 16 and 16 → 17 do not state how many ports or which are TLS beyond the text above. The counts here (5 listeners, 2 TLS) are my design.
+- `nmap -sV` takes about a minute and a half against the five listeners (measured: 95 s). That is the tool's own probing behaviour against these services.

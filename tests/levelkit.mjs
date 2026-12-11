@@ -42,7 +42,7 @@ export async function finishLevel(c, n, found) {
 }
 
 /** The terminal prompt, used to see whether a command returned. */
-export const PROMPT = /rung\d\d@lab:/;
+export const PROMPT = /(rung\d\d|bench)@lab:/;
 
 /** Run each documented mistake in the real terminal and compare with what the debrief says. */
 export async function verifyMistakes(t, n) {
@@ -66,9 +66,25 @@ export async function verifyMistakes(t, n) {
   }
 }
 
+/** Every `man X` page a level points to must exist in this lab (a learner could not follow the pointer otherwise). */
+export async function verifyDocs(t, n) {
+  const c = await content(n);
+  const pages = [];
+  for (const d of c.docs || []) {
+    for (const part of d.label.split('/')) {
+      const m = part.trim().match(/^man (?:(\d) )?([\w.-]+)/);
+      if (m) pages.push([m[1], m[2]]);
+    }
+  }
+  for (const [sec, name] of pages) {
+    const r = await t.sh(`man -w ${sec || ''} ${name} >/dev/null 2>&1; echo $?`);
+    check(`L${n} docs: \`man ${sec ? sec + ' ' : ''}${name}\` exists in the lab`, stripAnsi(r.out).trim() === '0');
+  }
+}
+
 /** Where does this code appear in files the learner can read? (a grep over the places levels use) */
 export async function readableCopies(t, code) {
-  const r = await t.sh(`grep -rIl "${code}" /home /tmp /var /srv /opt /usr/local /etc /work /run 2>/dev/null; echo end`, 90000);
+  const r = await t.sh(`grep -rl "${code}" /home /tmp /var /srv /opt /usr/local /etc /work /run 2>/dev/null; echo end`, 90000);
   return stripAnsi(r.out).split('\n').map((s) => s.trim()).filter((s) => s.startsWith('/'));
 }
 
@@ -83,4 +99,24 @@ export async function isolation(t, n) {
   check(`L${n}: ${nx}'s home is denied`, nh.status !== 0 && /Permission denied/.test(nh.out));
   const own = await t.sh(`cat /etc/ladder_pass/${me}`);
   check(`L${n}: own password file is readable and is the code earned at the previous level`, codeIn(own.out) === passwordOf(n));
+}
+
+/** One level, from its own user's terminal. `copies` = how many readable files may hold the NEXT code verbatim
+ *  (1 for a plain file; 0 when the file only holds an encoded form, or a service/ssh login hands it out). */
+export function levelRunner(c) {
+  return async function level(n, body, { copies = 1 } = {}) {
+    console.log(`\nLevel ${n}`);
+    const t = await term(c, n);
+    try {
+      const nav = (await c.get(`/levels/${lid(n)}`)).json;
+      check(`L${n}: detail names the level, its official step and the terminal`, nav.number === n && /→/.test(nav.official) && nav.terminals[0].role === 'target');
+      await isolation(t, n);
+      const found = await body(t);
+      const hits = await readableCopies(t, flagOf(n));
+      check(`L${n}: the next code appears verbatim in ${copies} file(s) the learner can read (${hits.join(', ') || 'none'})`, hits.length === copies, JSON.stringify(hits));
+      await verifyMistakes(t, n);
+      await verifyDocs(t, n);
+      await finishLevel(c, n, found);
+    } finally { await t.close(); }
+  };
 }

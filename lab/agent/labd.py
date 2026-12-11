@@ -269,6 +269,7 @@ def _ctx(req):
 
 def _provision_full(ctx, mod):
     ctx.cleanup_previous(L.load_manifest(ctx.level))
+    ctx.clean_temp()
     ctx.common()
     ctx.restore_skeleton()
     mod.provision(ctx)
