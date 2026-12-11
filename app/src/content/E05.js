@@ -1,0 +1,80 @@
+export default {
+  id: 'E05',
+  number: 305,
+  kind: 'extra',
+  label: 'Mission E05',
+  unlock: { after: 'L23', note: 'Opens when you finish Level 23.' },
+  title: 'A narrower sudo rule',
+  objective:
+    'A fictional help desk holds a lazy sudo rule: every command, as any user. First investigate (first terminal): read what `sudo -l` said about five people and write down who has too much and why that matters, then run `mission-check investigate`. That opens a second terminal with a separate administrator account and one validated tool, `ladm`. There, replace the broad rule with the narrowest one that still lets the two help-desk people run the two named maintenance operations as the service account, and test both what must work and what must not. Then write `~/review.txt` and run `mission-check`.',
+  context: {
+    where: 'Terminals: target (investigate and check) and admin (remediate)',
+    host: 'lab',
+    user: 'ex05',
+    start: '/home/ex05',
+    note: 'Original practical mission. The people, the service account and the clinic program are invented. The first terminal never receives administrative rights: the second terminal is a separate account (ex05adm) that opens only after the investigation phase passes, and `ladm` can only test rules and install a rule file written in a very small, strict grammar.',
+  },
+  terminals: [
+    { role: 'target', label: 'Terminal A (investigate, check): ex05@lab' },
+    { role: 'admin', label: 'Terminal B (administrator, opens after investigate): ex05adm@lab' },
+  ],
+  commands: ['sudo', 'ladm', 'cat', 'getent'],
+  concepts: [
+    'A sudo rule has four parts: WHO may run it (a user, or a group written %group), on which HOST, AS WHICH account (in parentheses), and WHICH commands. `%sc-helpdesk ALL=(svc_clinic) NOPASSWD: /usr/local/clinic/bin/clinic-maint status` reads: people in sc-helpdesk, on any host, may run exactly that command, as svc_clinic, without typing a password.',
+    '`ALL` in the run-as position means any user including root; `ALL` in the command position means every program. A rule with both is a root shell for whoever holds it, whatever the ticket that created it said.',
+    'A command in a rule with NO arguments allows ANY arguments. A command followed by words allows exactly those words and nothing else. `""` means "no arguments at all". So `clinic-maint` alone would also allow `clinic-maint purge-records`; `clinic-maint status` allows only `status`.',
+    'Least privilege: grant the smallest set of people, run-as accounts, programs and arguments that does the job, and name each of them. Prefer a small root-owned program that does one thing over a general tool; never allow a shell, an editor, or a program that can start one.',
+    '`sudo -l -U PERSON` lists what sudo would let that person run; adding `-u ACCOUNT -- COMMAND ARGS` asks about one command and exits 0 only if it is allowed. It never runs the command, so it is the safe way to test the things that must NOT work.',
+    'Test the negatives as carefully as the positives: the other operation, a destructive operation, an extra argument, root, a person outside the group. A rule that passes the positive test but also passes the negative ones is not finished.',
+  ],
+  docs: [
+    { label: 'man sudoers', why: 'the rule grammar, run-as lists, argument matching' },
+    { label: 'man sudo', why: '-l, -U and -u' },
+    { label: 'man visudo', why: '-c: check a file for syntax errors' },
+  ],
+  hints: [
+    'Read the five files in `~/audit/`: the people who have a line with `(ALL) NOPASSWD: ALL` are the ones with too much. In `ladm`, `ladm list` shows who is in the help-desk group.',
+    'A rule file with one line is enough: `%sc-helpdesk ALL=(svc_clinic) NOPASSWD: /usr/local/clinic/bin/clinic-maint WORD, /usr/local/clinic/bin/clinic-maint WORD`. Write the draft to a file in your home and give it to `ladm install-sudoers < draft.txt`. The ticket says which two words.',
+    'Then test: `ladm sudo-test sc_farah svc_clinic /usr/local/clinic/bin/clinic-maint status` must succeed. Try the other operation, `purge-records`, an extra argument, `root`, and the nurse; each must fail. If `ladm` refuses your file it says which line and why.',
+  ],
+  solution: {
+    commands: [
+      'cat ~/audit/sc_farah.txt          # (ALL) NOPASSWD: ALL',
+      'write ~/finding.txt (who, scope, risk); mission-check investigate',
+      '# second terminal (ex05adm):',
+      'printf \'%%sc-helpdesk ALL=(svc_clinic) NOPASSWD: /usr/local/clinic/bin/clinic-maint status, /usr/local/clinic/bin/clinic-maint WORD\\n\' > draft.txt',
+      'ladm install-sudoers < draft.txt',
+      'ladm sudo-test sc_farah svc_clinic /usr/local/clinic/bin/clinic-maint purge-records     # must exit 1',
+      'write ~/review.txt (danger, fix, test); mission-check',
+    ],
+    text: 'Replace the rule with one that names the help-desk group, the single run-as account svc_clinic and the program written with each allowed argument (status and the one operation the ticket names), and check that the other operation, purge-records, extra arguments, root and everybody outside the group are all refused.',
+  },
+  debrief: {
+    why:
+      'Most privilege problems on a host are not exotic exploits but rules that were wider than anyone intended. The fix is to write the permission the way the job is described: who, as whom, which program, which arguments. The argument matching rule is the part that surprises people: a program written alone allows every argument it understands, so a helper that has a destructive subcommand needs its arguments pinned. Testing the negatives is what shows whether a rule is really narrow.',
+    breakdown: [
+      { part: '%sc-helpdesk', meaning: 'every member of the group sc-helpdesk (the % means group).' },
+      { part: 'ALL=(svc_clinic)', meaning: 'on any host, and only as the service account, never as root.' },
+      { part: 'NOPASSWD:', meaning: 'no password prompt; required here because the fictional accounts have no usable password. On a real host that is a decision to make on purpose.' },
+      { part: '/usr/local/clinic/bin/clinic-maint status', meaning: 'one program with its argument written out: only this exact command line matches.' },
+      { part: 'ladm sudo-test PERSON RUNAS CMD ARGS', meaning: 'asks sudo (sudo -l -U) whether it would allow the command; nothing is run.' },
+    ],
+    mistakes: [
+      { attempt: 'sudo -n /usr/local/clinic/bin/clinic-maint status', error: 'password is required',
+        meaning: 'The investigation account has no sudo rule for this program; only the help-desk people do (as svc_clinic).' },
+      { attempt: 'ladm sudo-test sc_farah root /bin/sh', error: 'password is required',
+        meaning: 'In the first terminal `ladm` is not available at all; it works only in the administrator terminal, after the investigation phase passed.' },
+      { attempt: '/usr/local/clinic/bin/clinic-maint status', error: 'must run as svc_clinic',
+        meaning: 'The program checks which account runs it. Running it yourself does nothing; sudo is what lets the right people run it as svc_clinic.' },
+    ],
+    alternatives: [
+      '`ladm install-sudoers` never installs your text as it is: it parses every line against a very small grammar, refuses what does not fit (with the line and the reason) and writes the file itself from what it understood.',
+      'A `Cmnd_Alias` and a `Runas_Alias` make long rules readable on a real host; this lab\'s installer accepts only plain rule lines on purpose, so it can describe what it understood.',
+      'Instead of arguments in sudoers, a wrapper can validate its own arguments and be allowed without any. Either way the permission is written down exactly.',
+      '`sudo -l -U PERSON` (no command) lists everything a person may run, which is the quickest audit of a whole account.',
+    ],
+    realWorld: 'Real audits look for exactly this: `(ALL) NOPASSWD: ALL` for a group, a rule for a general-purpose program (an editor, a pager, a shell, `find`, `tar`) that can start a shell, or a helper allowed without its arguments. Rules are kept in /etc/sudoers.d, one file per purpose, and checked with `visudo -cf` before they are installed.',
+    defensive: 'Delegate named operations instead of general power, pin arguments, never allow programs that can start a shell, review rules regularly, and test what must not work.',
+    question: 'If the rule had listed `/usr/local/clinic/bin/clinic-maint` with no arguments, what could a help-desk person have done that the ticket did not intend?',
+  },
+};

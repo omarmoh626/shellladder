@@ -36,11 +36,11 @@ const GOOD = [
   const problems = [];
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) problems.push(`${m.type()}: ${m.text()}`); });
   page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
-  const rows = async () => (await page.locator('.xterm-rows').innerText());
+  const rows = async () => (await page.locator('#terminal-host .xterm-rows').innerText());
   const waitRows = (re, ms = 30000) => page.waitForFunction((src) => new RegExp(src).test(document.querySelector('.xterm-rows').innerText), re.source, { timeout: ms })
     .catch(async (e) => {
       const st = await page.evaluate(() => document.getElementById('term-status')?.textContent).catch(() => '?');
-      console.log(`  (waiting for ${re} failed; terminal status "${st}"; screen:\n${(await page.locator('.xterm-rows').innerText().catch(() => '?')).slice(-600)}\n  )`);
+      console.log(`  (waiting for ${re} failed; terminal status "${st}"; screen:\n${(await page.locator('#terminal-host .xterm-rows').innerText().catch(() => '?')).slice(-600)}\n  )`);
       throw e;
     });
   const connected = () => page.waitForFunction(() => document.getElementById('term-status').textContent === 'Connected', null, { timeout: 30000 });
@@ -54,11 +54,11 @@ const GOOD = [
   console.log('\n== navigation');
   await page.click('#nav-extra summary');
   const nav = await page.locator('#nav-extra').innerText();
-  const BUILT = ['E01', 'E02', 'E04', 'E06', 'E07', 'E08', 'E09', 'E10', 'E11', 'E12'];   // batches 2 and 3a are open but not solved at this point
-  check('the section "Practical missions (optional)" lists the ten built missions E01, E02, E04, E06, E07, E08, E09, E10, E11, E12',
-    /practical missions \(optional\)/i.test(nav) && (await page.locator('#nav-extra button.lvl').count()) === 10 && BUILT.every((x) => nav.includes(`Mission ${x}`)), nav);
+  const BUILT = ['E01', 'E02', 'E03', 'E04', 'E05', 'E06', 'E07', 'E08', 'E09', 'E10', 'E11', 'E12'];   // batches 2, 3a and 3b are open but not solved at this point
+  check('the section "Practical missions (optional)" lists the twelve built missions E01 to E12',
+    /practical missions \(optional\)/i.test(nav) && (await page.locator('#nav-extra button.lvl').count()) === 12 && BUILT.every((x) => nav.includes(`Mission ${x}`)), nav);
   check('the section says they are original, optional and use a checker you run yourself', /Original missions, not part of the official levels/.test(nav) && /mission-check/.test(nav), nav);
-  check('all ten are open; the first four show as done after the API test, the other six are not solved yet', (await page.locator('#nav-extra button.lvl:not([disabled])').count()) === 10 && (nav.match(/done/g) || []).length === 4, nav);
+  check('all twelve are open; the first four show as done after the API test, the other eight are not solved yet', (await page.locator('#nav-extra button.lvl:not([disabled])').count()) === 12 && (nav.match(/done/g) || []).length === 4, nav);
 
   console.log('\n== E04 in the page');
   await open('Mission E04'); await connected();
@@ -98,6 +98,25 @@ const GOOD = [
   await page.waitForFunction(() => /Mission E06 is complete/.test(document.getElementById('submit-result').innerText), null, { timeout: 20000 });
   check('the right code completes it under its own label (not "Level 306")', !/Level 306/.test(await page.locator('#submit-result').innerText()));
   await page.screenshot({ path: `${OUT}/extra-2-e06-done.png`, fullPage: true });
+
+  console.log('\n== E03 and E05 in the page: two terminals, the second opens only after the investigation phase');
+  for (const [id, adm, nn] of [['E03', 'ex03adm', '03'], ['E05', 'ex05adm', '05']]) {
+    await open(`Mission ${id}`); await connected();
+    await page.waitForFunction(() => /Not open yet/.test(document.getElementById('term-status-2')?.textContent || ''), null, { timeout: 30000 });
+    const bar = await page.locator('.extra-term .term-bar').innerText();
+    const ban = await page.locator('#term-banner-2').innerText();
+    check(`${id}: the page shows two terminals; the second (${adm}) says "Not open yet" with a friendly banner and a Try again button`,
+      /Second terminal/.test(bar) && new RegExp(adm).test(bar) && /Not open yet/.test(await page.locator('#term-status-2').innerText()) && /earlier phase/.test(ban) && /Try again/.test(ban), `${bar} | ${ban}`);
+    await page.click('#terminal-host'); await page.keyboard.type('id -un; mission-check investigate | head -3\n');
+    await waitRows(/ShellLadder checker: E0[35]/);
+    check(`${id}: the first terminal is ex${nn} and its investigate check runs there (and says NOT YET before anything is written)`, new RegExp(`ex${nn}`).test(await rows()) && /NOT YET/.test(await rows()), (await rows()).slice(-300));
+    check(`${id}: pressing Try again while the phase has not passed leaves the second terminal closed`, await (async () => {
+      await page.click('#term-banner-2 button:has-text("Try again")');
+      await page.waitForTimeout(1500);
+      return /Not open yet/.test(await page.locator('#term-status-2').innerText());
+    })());
+    await page.screenshot({ path: `${OUT}/extra-3-${id.toLowerCase()}-two-terminals.png`, fullPage: true });
+  }
 
   console.log('\n== record');
   if (!(await page.evaluate(() => document.getElementById('tools').open))) await page.click('#tools summary');

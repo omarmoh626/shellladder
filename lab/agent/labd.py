@@ -301,7 +301,7 @@ def _end_level_processes(n, reason):
     mod = levels.load(n)
     for s in [s for s in sessions.values() if s.level == n]:
         kill_session(s, reason)
-    for user in {L.user_name(n), *(u for u in mod.ROLES.values() if u)}:
+    for user in {L.user_name(n), *(u for u in mod.ROLES.values() if u), *getattr(mod, "PROCESS_USERS", [])}:
         L.kill_user_processes(L.uid_of(user))
 
 

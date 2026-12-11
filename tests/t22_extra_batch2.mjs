@@ -36,8 +36,8 @@ console.log('\nLocks');
   check('a locked mission is refused with the reason', r.status === 403 && /Level 17/.test(r.json?.message || ''), JSON.stringify(r.json));
   const ws = await tryUpgrade({ origin: ORIGIN, cookie: c.cookie, path: '/ws/terminal?level=E08&role=target' });
   check('a locked mission has no terminal (the WebSocket upgrade is refused with 403)', ws === 403, String(ws));
-  const un = await c.get('/levels/E03');
-  check('a mission that is not built yet is reported honestly', [404, 409].includes(un.status) && !/ex03/.test(JSON.stringify(un.json)), `${un.status} ${JSON.stringify(un.json)}`);
+  const un = await c.get('/levels/E13');
+  check('a mission that does not exist is reported honestly', [404, 409].includes(un.status) && !/ex13/.test(JSON.stringify(un.json)), `${un.status} ${JSON.stringify(un.json)}`);
 }
 
 /** Facts true of every practical mission's terminal. */

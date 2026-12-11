@@ -39,3 +39,45 @@ def write_truth(ctx, data):
 
 def gate_for(role):
     return lambda n: gate_path(n, role)
+
+
+# ---- E03 and E05: fictional people, groups and the separate administrator accounts (created at image build time, fixed IDs)
+JML_PEOPLE = ["jml_amira", "jml_boris", "jml_dalia", "jml_emeka", "jml_farah", "jml_goran", "jml_hana", "jml_ivo"]
+JML_HOME_DEPT = {"jml_amira": "pharmacy", "jml_boris": "pharmacy", "jml_dalia": "nursing", "jml_emeka": "nursing",
+                 "jml_farah": "helpdesk", "jml_goran": "helpdesk", "jml_hana": "records", "jml_ivo": "facilities"}
+JML_DEPTS = ["pharmacy", "nursing", "helpdesk", "records", "facilities"]
+JML_GROUPS = [f"jml-{d}" for d in JML_DEPTS]
+SC_PEOPLE = ["sc_amira", "sc_dalia", "sc_farah", "sc_goran", "sc_hana"]
+SC_OPERATORS = ["sc_farah", "sc_goran"]
+SC_GROUP = "sc-helpdesk"
+SC_SERVICE = "svc_clinic"
+SC_BIN = "/usr/local/clinic/bin"
+SC_DROPIN = "/etc/sudoers.d/clinic-helpdesk"        # no dot in the name: sudo silently ignores sudoers.d files whose names contain one
+ADMINS = {"ex03adm": 303, "ex05adm": 305}
+
+
+def procs_of(uid):
+    """[(pid, starttime, [gids])] for every process whose real UID is `uid` (read from /proc/PID/status and /proc/PID/stat)."""
+    out = []
+    for ent in os.listdir("/proc"):
+        if not ent.isdigit():
+            continue
+        try:
+            with open(f"/proc/{ent}/status") as f:
+                st = f.read()
+            real = groups = None
+            for line in st.splitlines():
+                if line.startswith("Uid:"):
+                    real = int(line.split()[1])
+                elif line.startswith("Groups:"):
+                    groups = [int(x) for x in line.split()[1:]]
+            if real != uid:
+                continue
+            with open(f"/proc/{ent}/stat") as f:
+                tail = f.read().rsplit(")", 1)[1].split()
+            if tail[0] == "Z":
+                continue
+            out.append((int(ent), int(tail[19]), groups or []))
+        except (OSError, ValueError, IndexError):
+            continue
+    return out

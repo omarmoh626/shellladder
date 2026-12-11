@@ -8,6 +8,10 @@
 #   var01..var06     topic variations V01-V06, UID/GID 11300+k (var03t, var04t, var05t: ssh targets used by some)
 #   ex01..ex12       original practical missions E01-E12, UID/GID 11400+k; fictional staff (ph_*, nu_*, hd_*, rec_*, fac_*) UID/GID 11600+
 #                    without a login shell, and the department groups pharmacy, nursing, helpdesk, records, facilities (GID 11700+)
+#   ex03adm, ex05adm  the SEPARATE administrator accounts of missions E03 and E05 (UID/GID 11453, 11455): the second terminal, opened only
+#                    after the mission's investigation phase passes; the mission account itself never gets admin access
+#   jml_*            E03's eight fictional people (UID/GID 11620+), groups jml-pharmacy ... jml-facilities (GID 11720+)
+#   sc_*, svc_clinic E05's fictional people (UID/GID 11630+), the service account svc_clinic (11640) and the group sc-helpdesk (11730)
 # 11900 is reserved for the app container; no lab user may share it.
 set -eu
 n=0
@@ -86,3 +90,36 @@ for dept in pharmacy nursing helpdesk records facilities; do
   groupadd -g $((11700 + i)) "$dept"
   i=$((i + 1))
 done
+# Mission-specific administrator accounts (second terminal of E03 and E05). Ordinary bash accounts; their only extra right is the
+# one validated tool `ladm`, which works only for them and only after the mission's investigation phase passed.
+for pair in ex03adm:11453 ex05adm:11455; do
+  name=${pair%%:*}
+  id=${pair##*:}
+  groupadd -g "$id" "$name"
+  useradd -m -u "$id" -g "$id" -s /bin/bash -c "ShellLadder mission administrator" "$name"
+  chmod 750 "/home/$name"
+done
+# E03: eight fictional people and five department groups of their own (so nothing here touches E04's staff accounts).
+i=0
+for who in jml_amira jml_boris jml_dalia jml_emeka jml_farah jml_goran jml_hana jml_ivo; do
+  id=$((11620 + i))
+  groupadd -g "$id" "$who"
+  useradd -M -d /nonexistent -u "$id" -g "$id" -s /usr/sbin/nologin -c "fictional clinic staff (E03)" "$who"
+  i=$((i + 1))
+done
+i=0
+for dept in pharmacy nursing helpdesk records facilities; do
+  groupadd -g $((11720 + i)) "jml-$dept"
+  i=$((i + 1))
+done
+# E05: fictional people, the service account the help desk may act as, and the help-desk group.
+i=0
+for who in sc_amira sc_dalia sc_farah sc_goran sc_hana; do
+  id=$((11630 + i))
+  groupadd -g "$id" "$who"
+  useradd -M -d /nonexistent -u "$id" -g "$id" -s /usr/sbin/nologin -c "fictional clinic staff (E05)" "$who"
+  i=$((i + 1))
+done
+groupadd -g 11640 svc_clinic
+useradd -r -M -d /nonexistent -u 11640 -g 11640 -s /usr/sbin/nologin -c "fictional clinic service account (E05)" svc_clinic
+groupadd -g 11730 sc-helpdesk

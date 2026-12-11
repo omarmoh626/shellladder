@@ -22,7 +22,7 @@ RUN rm -f /etc/dpkg/dpkg.cfg.d/excludes \
         cron procps psmisc iproute2 vim-tiny nano tmux curl ca-certificates python3 sudo acl binutils \
         nmap ncat socat telnet net-tools lsof tree jq bc zip unzip dnsutils ncurses-bin \
     && apt-get install -y --reinstall --no-install-recommends coreutils findutils grep sed diffutils \
-        tar gzip bzip2 util-linux bash procps \
+        tar gzip bzip2 util-linux bash procps passwd login sudo \
     && rm -rf /var/lib/apt/lists/*
 
 COPY create_users.sh /tmp/create_users.sh
@@ -35,8 +35,9 @@ RUN sed -i 's/\r$//' /tmp/create_users.sh && sh /tmp/create_users.sh && rm /tmp/
 # fictional staff). The checker lives in /opt/ladder, which learners cannot enter.
 COPY etc/ladder-missions.sudoers /etc/sudoers.d/ladder-missions
 COPY etc/mission-check /usr/local/bin/mission-check
-RUN sed -i 's/\r$//' /etc/sudoers.d/ladder-missions /usr/local/bin/mission-check \
-    && chmod 440 /etc/sudoers.d/ladder-missions && chmod 755 /usr/local/bin/mission-check \
+COPY etc/ladm /usr/local/bin/ladm
+RUN sed -i 's/\r$//' /etc/sudoers.d/ladder-missions /usr/local/bin/mission-check /usr/local/bin/ladm \
+    && chmod 440 /etc/sudoers.d/ladder-missions && chmod 755 /usr/local/bin/mission-check /usr/local/bin/ladm \
     && visudo -c -f /etc/sudoers.d/ladder-missions && mkdir -p /srv/clinic && chmod 755 /srv/clinic
 
 # A real OpenSSH server for the levels that need one, and the login shells of levels 25-26 (a pager) and 32 (an uppercase
@@ -63,7 +64,7 @@ RUN chown rung01:rung00 /opt/ladder-selftest/suid_probe && chmod 4750 /opt/ladde
 COPY agent/ /opt/ladder/
 COPY --from=build /out/do_as /out/suconnect /out/uppershell /out/noisy /opt/ladder/bin/
 RUN find /opt/ladder -type f -name '*.py' -exec sed -i 's/\r$//' {} + \
-    && chown -R root:root /opt/ladder && chmod -R go-rwx /opt/ladder && chmod 700 /opt/ladder
+    && chown -R root:root /opt/ladder && chmod -R go-rwx /opt/ladder && chmod 700 /opt/ladder && chmod 700 /opt/ladder/verify_run.py /opt/ladder/ladm.py
 
 STOPSIGNAL SIGTERM
 ENTRYPOINT ["python3", "/opt/ladder/labd.py"]

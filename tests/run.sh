@@ -277,6 +277,10 @@ echo; echo "== 17. practical missions (milestone D, batch 3a): E09 DNS, HTTP and
 call POST /reset-all '{"confirm":"RESET ALL PROGRESS"}' >/dev/null; sleep 6
 suite t23_extra_batch3a
 
+echo; echo "== 18. practical missions (milestone D, batch 3b): E03 joiner/mover/leaver and E05 scoped sudo, each with a separate administrator terminal behind the phase gate"
+call POST /reset-all '{"confirm":"RESET ALL PROGRESS"}' >/dev/null; sleep 6
+suite t24_extra_batch3b
+
 echo; echo "=================================================="
 echo "RESULT: $PASS passed, $FAIL failed, ${#SKIPPED[@]} skipped"
 for s in "${SKIPPED[@]:-}"; do [ -n "$s" ] && echo "  skipped: $s"; done

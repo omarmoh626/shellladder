@@ -1,0 +1,80 @@
+export default {
+  id: 'E03',
+  number: 303,
+  kind: 'extra',
+  label: 'Mission E03',
+  unlock: { after: 'L19', note: 'Opens when you finish Level 19.' },
+  title: 'Joiner, mover, leaver',
+  objective:
+    'A ticket names three fictional people: one joins a team, one moves to another, one leaves. Access to each team\'s shared folder comes from a Linux group. First investigate (first terminal): see the real groups and folders and write a plan, then run `mission-check investigate`. That opens a second terminal with a separate administrator account and one validated tool, `ladm`. Make the three changes there, make sure they really take effect (existing sessions behave differently from new ones), then answer the questions in `~/sessions.txt` and run `mission-check`.',
+  context: {
+    where: 'Terminals: target (investigate and check) and admin (remediate)',
+    host: 'lab',
+    user: 'ex03',
+    start: '/home/ex03',
+    note: 'Original practical mission. The people, groups and folders are invented and live only in this lab. The first terminal never receives administrative rights: the second terminal is a separate account (ex03adm) that opens only after the investigation phase passes, and `ladm` can name only this mission\'s eight people and five groups.',
+  },
+  terminals: [
+    { role: 'target', label: 'Terminal A (investigate, check): ex03@lab' },
+    { role: 'admin', label: 'Terminal B (administrator, opens after investigate): ex03adm@lab' },
+  ],
+  commands: ['getent', 'id', 'ps', 'ladm', 'gpasswd', 'usermod', 'chage', 'sudo'],
+  concepts: [
+    'Group-based access: a shared folder belongs to a group, the group\'s permission bits say what its members may do (`drwxrws---` = read, write and enter for members, nothing for everyone else), and a person gets or loses access by being added to or removed from the group. Nobody edits the folder for each person. The `s` in the group position (setgid) makes new files in the folder inherit the folder\'s group.',
+    '`getent group NAME` lists the members of a group. `id PERSON` shows the groups a person gets in a NEW login. Both read the account database; neither shows what an already running process holds.',
+    'A process receives its user and group IDs when it starts and keeps them. Changing /etc/group (adding or removing a member) affects only sessions that start afterwards. `grep Groups /proc/PID/status` shows what a running process really holds, so a person who was removed from a group keeps using it in a session that began before the change.',
+    'Locking a password (`usermod -L`) stops password logins only. An account expiry date in the past (`chage -E 0`) is checked for every kind of login. Neither ends sessions that are already running: end them (`ladm end-sessions`, which kills the person\'s processes) and say so in the offboarding record.',
+    'Three changes, three different orders: a joiner needs the new access only; a mover needs the new access added and the old one removed, and not the one they keep for another reason; a leaver needs everything removed, the account disabled and sessions ended. Do the people next to them notice? They should not: test an affected and an unaffected person.',
+    'This is local Linux practice. In Active Directory or Microsoft Entra ID groups live in a central directory, are managed there and synchronised to many systems, and a sign-in produces tokens that carry group information until they expire; the idea "membership is read when you sign in" is similar, the machinery is not.',
+  ],
+  docs: [
+    { label: 'man gpasswd', why: '-a and -d' },
+    { label: 'man usermod', why: '-L and -U' },
+    { label: 'man chage', why: '-E and -l' },
+    { label: 'man proc', why: 'the Groups line of /proc/PID/status' },
+  ],
+  hints: [
+    'Start by looking at the real situation: `getent group jml-pharmacy jml-nursing jml-helpdesk jml-records jml-facilities` and `ls -ld /srv/clinic/e03/*`. The names in the ticket are accounts; the groups are named jml-<team>.',
+    'After `mission-check investigate` passes, open the second terminal and run `ladm help`. For each person think: what must they have afterwards, what must they keep, what must go. For the leaver also lock the password, set an expiry in the past, and end their running processes.',
+    'A session that was already running keeps its old groups. Compare `cat /srv/clinic/e03/sessions/PERSON.log` (an existing session) with `sudo -u PERSON id` (a new one). Ending sessions affects only the people whose access changed: do not end everyone\'s.',
+  ],
+  solution: {
+    commands: [
+      'getent group jml-pharmacy jml-nursing jml-helpdesk jml-records jml-facilities',
+      'write ~/plan.txt (now= and after= for each person); mission-check investigate',
+      '# second terminal (ex03adm):',
+      'ladm gpasswd -a JOINER jml-TEAM',
+      'ladm gpasswd -a MOVER jml-NEWTEAM; ladm gpasswd -d MOVER jml-OLDTEAM; ladm end-sessions MOVER',
+      'ladm gpasswd -d LEAVER jml-A; ladm gpasswd -d LEAVER jml-B; ladm usermod -L LEAVER; ladm chage -E 0 LEAVER; ladm end-sessions LEAVER',
+      'write ~/sessions.txt (joiner: no, mover: yes, leaver: yes, because:, entra:); mission-check',
+    ],
+    text: 'Put the joiner in their team group only; add the mover to the new team group and remove the old one while leaving the group they keep; remove the leaver from every group, lock the password, set an expiry in the past and end their processes. Then end the mover\'s old session so it stops holding the old group, and do nothing to anybody else.',
+  },
+  debrief: {
+    why:
+      'Access control by group means the change is made once, on the person\'s membership, and every folder that trusts the group follows. The part that surprises people is time: the change applies to the next login, not to a session that is already running, so removing access without ending the session leaves the old access in force until the person logs out. Offboarding therefore has three parts that are easy to mix up: take the access away (groups), make the account unusable for new logins (lock and expiry), and end what is still running.',
+    breakdown: [
+      { part: 'ladm gpasswd -a PERSON GROUP', meaning: 'adds a member to a group (gpasswd -d removes one). Only the group file changes.' },
+      { part: 'ladm usermod -L PERSON', meaning: 'puts a ! in front of the password hash so a password no longer matches. It does not stop key-based or other logins.' },
+      { part: 'ladm chage -E 0 PERSON', meaning: 'sets the account expiry to a date in the past; every login method checks it.' },
+      { part: 'ladm end-sessions PERSON', meaning: 'kills the processes of that person so no old session keeps the old groups.' },
+      { part: 'sudo -u PERSON id', meaning: 'a NEW session as that person: the groups listed are what the account database says now.' },
+    ],
+    mistakes: [
+      { attempt: 'gpasswd -a jml_boris jml-pharmacy', error: 'Permission denied',
+        meaning: 'Changing a group is an administrator\'s job. Here the first terminal is deliberately not an administrator; the second terminal (ex03adm) has the one tool for it.' },
+      { attempt: 'ladm help', error: 'password is required',
+        meaning: 'The first terminal may not use ladm at all: only the administrator account may, and only after the investigation phase passed. (The words come from sudo, which refuses a command your account has no rule for.)' },
+      { attempt: 'sudo -u jml_boris cat /etc/shadow', error: 'Permission denied',
+        meaning: 'You may act as the fictional people to test what they can reach, as an unprivileged person would. They cannot read the password file either.' },
+    ],
+    alternatives: [
+      '`id -nG PERSON` prints only the group names; `getent group` shows the same data from the group side.',
+      '`grep Groups /proc/PID/status` shows the numeric groups an existing process holds; `getent group GID` turns a number into a name.',
+      'Instead of ending a mover\'s processes, ask them to log out and in again. For a leaver, end them yourself.',
+    ],
+    realWorld: 'Real offboarding checklists look the same: remove from groups, disable the identity, revoke tokens and keys, end sessions, then review what the person owned. In a central directory (Active Directory, Entra ID) the groups and the disabling happen there, and a token already issued keeps working until it expires or is revoked.',
+    defensive: 'Prefer groups to per-person permissions, review membership regularly, and treat "access removed" and "session ended" as separate steps with separate checks.',
+    question: 'If you had removed the mover from the old group and gone home, what would the mover still have been able to do, and until when?',
+  },
+};

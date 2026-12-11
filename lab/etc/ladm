@@ -1,0 +1,3 @@
+#!/bin/sh
+# Delegated administration for the mission's administrator account (E03, E05). All checking happens in the program it starts.
+exec sudo -n /opt/ladder/ladm.py "$@"
