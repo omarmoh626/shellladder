@@ -21,6 +21,8 @@ import tempfile
 import time
 
 STATE_DIR = "/var/lib/ladder"
+# Data the unprivileged service account (ladsvc) must reach while running. STATE_DIR is root-only, so it lives beside it.
+SVC_DATA = "/var/lib/clinic-svc"
 MANIFEST_DIR = f"{STATE_DIR}/manifests"
 PASS_DIR = "/etc/ladder_pass"
 WORK_ROOT = "/work"

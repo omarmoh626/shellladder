@@ -78,6 +78,19 @@ def make_tls(name):
     return crt, key
 
 
+def _script(cfg):
+    """Which program serves this configuration. Level services use portsvc.py; a mission may name its own script (a file in /opt/ladder/svc)."""
+    name = cfg.get("script", "portsvc.py")
+    if "/" in name or not name.endswith(".py"):
+        raise ValueError(f"bad service script {name!r}")
+    return f"{SVC_SCRIPT_DIR}/{name}"
+
+
+def _ports(cfg):
+    """TCP ports to wait for. portsvc configs list them in `listeners`; a mission service lists them in `ports`."""
+    return list(cfg["ports"]) if "ports" in cfg else [s["port"] for s in cfg["listeners"]]
+
+
 def ensure(name, cfg, tls=False):
     """Make sure service `name` runs with exactly this configuration (restart when it changed or died)."""
     _ensure_dir()
@@ -97,8 +110,8 @@ def ensure(name, cfg, tls=False):
         os.write(fd, blob.encode())
     finally:
         os.close(fd)
-    procs[name] = _spawn(["python3", "-I", f"{SVC_SCRIPT_DIR}/portsvc.py", path])
-    svc_state[name] = {"cfg_hash": h, "ports": [s["port"] for s in cfg["listeners"]]}
+    procs[name] = _spawn(["python3", "-I", _script(cfg), path])
+    svc_state[name] = {"cfg_hash": h, "ports": _ports(cfg)}
     log.info("service %s started pid=%d ports=%s", name, procs[name].pid, svc_state[name]["ports"])
     _wait_listening(name, svc_state[name]["ports"])
     return True
@@ -160,10 +173,10 @@ def watchdog():
                 with open(_cfg_path(name)) as f:
                     cfg = json.load(f)
                 cfg.pop("uid", None); cfg.pop("gid", None)
-                p2 = _spawn(["python3", "-I", f"{SVC_SCRIPT_DIR}/portsvc.py", _cfg_path(name)])
+                p2 = _spawn(["python3", "-I", _script(cfg), _cfg_path(name)])
                 procs[name] = p2
                 svc_state[name] = {"cfg_hash": hashlib.sha256(json.dumps(
-                    {**cfg}, sort_keys=True).encode()).hexdigest(), "ports": [s["port"] for s in cfg["listeners"]]}
+                    {**cfg}, sort_keys=True).encode()).hexdigest(), "ports": _ports(cfg)}
             except Exception:  # noqa: BLE001
                 log.exception("restart of %s failed", name)
 

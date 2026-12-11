@@ -54,11 +54,11 @@ const GOOD = [
   console.log('\n== navigation');
   await page.click('#nav-extra summary');
   const nav = await page.locator('#nav-extra').innerText();
-  const BUILT = ['E01', 'E02', 'E04', 'E06', 'E07', 'E08', 'E11', 'E12'];   // batch 2 (E07, E08, E11, E12) is open but not solved at this point
-  check('the section "Practical missions (optional)" lists the eight built missions E01, E02, E04, E06, E07, E08, E11, E12',
-    /practical missions \(optional\)/i.test(nav) && (await page.locator('#nav-extra button.lvl').count()) === 8 && BUILT.every((x) => nav.includes(`Mission ${x}`)), nav);
+  const BUILT = ['E01', 'E02', 'E04', 'E06', 'E07', 'E08', 'E09', 'E10', 'E11', 'E12'];   // batches 2 and 3a are open but not solved at this point
+  check('the section "Practical missions (optional)" lists the ten built missions E01, E02, E04, E06, E07, E08, E09, E10, E11, E12',
+    /practical missions \(optional\)/i.test(nav) && (await page.locator('#nav-extra button.lvl').count()) === 10 && BUILT.every((x) => nav.includes(`Mission ${x}`)), nav);
   check('the section says they are original, optional and use a checker you run yourself', /Original missions, not part of the official levels/.test(nav) && /mission-check/.test(nav), nav);
-  check('all eight are open; the first four show as done after the API test, the second four are not solved yet', (await page.locator('#nav-extra button.lvl:not([disabled])').count()) === 8 && (nav.match(/done/g) || []).length === 4, nav);
+  check('all ten are open; the first four show as done after the API test, the other six are not solved yet', (await page.locator('#nav-extra button.lvl:not([disabled])').count()) === 10 && (nav.match(/done/g) || []).length === 4, nav);
 
   console.log('\n== E04 in the page');
   await open('Mission E04'); await connected();

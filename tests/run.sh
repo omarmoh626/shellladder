@@ -273,6 +273,10 @@ echo; echo "== 16. practical missions (milestone D, batch 2): E07 log investigat
 call POST /reset-all '{"confirm":"RESET ALL PROGRESS"}' >/dev/null; sleep 6
 suite t22_extra_batch2
 
+echo; echo "== 17. practical missions (milestone D, batch 3a): E09 DNS, HTTP and TLS, E10 authentication versus authorization"
+call POST /reset-all '{"confirm":"RESET ALL PROGRESS"}' >/dev/null; sleep 6
+suite t23_extra_batch3a
+
 echo; echo "=================================================="
 echo "RESULT: $PASS passed, $FAIL failed, ${#SKIPPED[@]} skipped"
 for s in "${SKIPPED[@]:-}"; do [ -n "$s" ] && echo "  skipped: $s"; done
