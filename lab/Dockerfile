@@ -3,7 +3,11 @@ FROM ubuntu:24.04 AS build
 RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev \
     && rm -rf /var/lib/apt/lists/*
 COPY helpers/ /src/
-RUN mkdir /out && gcc -O2 -Wall -o /out/suid_probe /src/suid_probe.c
+RUN mkdir /out \
+    && gcc -O2 -Wall -o /out/suid_probe /src/suid_probe.c \
+    && gcc -O2 -Wall -o /out/do_as /src/do_as.c \
+    && gcc -O2 -Wall -o /out/uppershell /src/uppershell.c \
+    && gcc -O2 -Wall -DCUR_PASS='"/etc/ladder_pass/rung20"' -DNEXT_PASS='"/etc/ladder_pass/rung21"' -o /out/suconnect /src/suconnect.c
 
 FROM ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8
@@ -15,10 +19,10 @@ RUN rm -f /etc/dpkg/dpkg.cfg.d/excludes \
         man-db manpages manpages-dev less file xxd bsdextrautils diffutils findutils grep sed gawk \
         coreutils tar gzip bzip2 xz-utils netcat-openbsd openssl openssh-server openssh-client git \
         cron procps psmisc iproute2 vim-tiny nano tmux curl ca-certificates python3 sudo acl binutils \
+        nmap net-tools lsof tree jq bc zip unzip dnsutils ncurses-bin \
     && apt-get install -y --reinstall --no-install-recommends coreutils findutils grep sed diffutils \
         tar gzip bzip2 util-linux bash procps \
-    && rm -rf /var/lib/apt/lists/* \
-    && ln -sf /usr/bin/vi /usr/bin/vim.tiny 2>/dev/null || true
+    && rm -rf /var/lib/apt/lists/*
 
 COPY create_users.sh /tmp/create_users.sh
 # Fixed IDs: 11000+N for learners. 11900 is reserved for the app container (no lab user shares it).
@@ -26,13 +30,24 @@ RUN sed -i 's/\r$//' /tmp/create_users.sh && sh /tmp/create_users.sh && rm /tmp/
     && mkdir -p /etc/ladder_pass /var/lib/ladder /work /run/ladder /opt/ladder-selftest \
     && chmod 755 /etc/ladder_pass /work && chmod 700 /var/lib/ladder
 
+# A real OpenSSH server for the levels that need one, and the login shell level 26 is built around.
+COPY etc/sshd_ladder.conf /etc/ssh/sshd_config.d/10-ladder.conf
+COPY etc/showtext /usr/local/bin/showtext
+RUN sed -i 's/\r$//' /etc/ssh/sshd_config.d/10-ladder.conf /usr/local/bin/showtext \
+    && chmod 755 /usr/local/bin/showtext \
+    && sed -E -i 's/^session[[:space:]]+required[[:space:]]+pam_loginuid.so/session optional pam_loginuid.so/' /etc/pam.d/sshd /etc/pam.d/cron \
+    && mkdir -p /run/sshd \
+    && sshd -t
+
 # Setuid self-test helper lives on the image filesystem (not tmpfs, not a volume: those can be nosuid).
 COPY --from=build /out/suid_probe /opt/ladder-selftest/suid_probe
 RUN chown rung01:rung00 /opt/ladder-selftest/suid_probe && chmod 4750 /opt/ladder-selftest/suid_probe \
     && chmod 755 /opt/ladder-selftest
 
-# Control code and level sources: root only. Learners must not read how levels are built.
+# Control code, level sources and the helper programs levels copy into place: root only.
+# Learners must not read how levels are built.
 COPY agent/ /opt/ladder/
+COPY --from=build /out/do_as /out/suconnect /out/uppershell /opt/ladder/bin/
 RUN find /opt/ladder -type f -name '*.py' -exec sed -i 's/\r$//' {} + \
     && chown -R root:root /opt/ladder && chmod -R go-rwx /opt/ladder && chmod 700 /opt/ladder
 

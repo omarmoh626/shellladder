@@ -14,4 +14,5 @@ export const ALLOWED_HOSTS = new Set([
 ]);
 export const ALLOWED_ORIGINS = new Set([...ALLOWED_HOSTS].map((h) => `http://${h}`));
 export const COOKIE_NAME = 'sl_sid';
-export const SUBMIT_LIMIT = { max: 20, windowMs: 60_000 };
+// Per level, per minute. A 32-character code cannot be guessed at this rate; the limit only stops a runaway script.
+export const SUBMIT_LIMIT = { max: Number(process.env.LADDER_SUBMIT_MAX || 20), windowMs: 60_000 };

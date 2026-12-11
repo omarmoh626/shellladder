@@ -48,7 +48,7 @@ const check = (n, c, d = '') => { c ? (pass++, console.log('  PASS  ' + n)) : (f
   await page.waitForSelector('#after:not([hidden])');
   check('explanation appears after completion', /What Level 0 taught/.test(await page.locator('#after').innerText()) && /For your paper notes/.test(await page.locator('#after').innerText()));
   check('explanations show code styling, not literal backticks', !(await page.locator('#after').innerText()).includes('`') && (await page.locator('#after code').count()) > 5);
-  check('nav shows Level 0 done and Level 1 honestly "not built yet"', /done/.test(await page.locator('#level-nav').innerText()) && /not built yet/.test(await page.locator('#level-nav').innerText()));
+  check('nav shows Level 0 done and Level 1 open', /Level 0[^\n]*\n?[^\n]*done/.test(await page.locator('#level-nav').innerText()) && /Level 1[^\n]*\n?[^\n]*open/.test(await page.locator('#level-nav').innerText()), JSON.stringify(await page.locator('#level-nav').innerText()));
   await page.screenshot({ path: `${OUT}/browser-2-solved.png`, fullPage: true });
 
   // hints one at a time
@@ -122,6 +122,61 @@ const check = (n, c, d = '') => { c ? (pass++, console.log('  PASS  ' + n)) : (f
   await page.keyboard.type('echo "again=$$ $BMARK"\n'); await waitRows(/again=\d+ alive/);
   check('same shell process and variables after the app restarted', (await rows()).includes(`again=${pid1} alive`));
   await page.screenshot({ path: `${OUT}/browser-4-reconnected.png` });
+
+  // learner-controlled output can never become markup: typed text and file names are shown as text only
+  await page.keyboard.type(`mkdir -p ~/'<i id=boom>x</i>' && echo '<img src=x onerror="window.__pwn=1"><script>window.__pwn=2</script>' && ls -d ~/'<i id=boom>x</i>'\n`);
+  await waitRows(/__pwn=2/);
+  await page.waitForTimeout(500);
+  const injected = await page.evaluate(() => ({
+    pwn: window.__pwn === undefined, imgs: document.querySelectorAll('#terminal-host img, #terminal-host script, #terminal-host i#boom, body i#boom').length,
+  }));
+  check('markup and script printed by the shell stay inert text (no element, no script run)', injected.pwn && injected.imgs === 0, JSON.stringify(injected));
+  // a hostile note in the whitespace viewer is also text
+  await page.evaluate(() => { document.getElementById('tools').open = true; }); await page.fill('#clip-input', '<img src=x onerror="window.__pwn=3">');
+  await page.waitForTimeout(200);
+  check('clipboard test field does not interpret markup', (await page.evaluate(() => window.__pwn === undefined && document.querySelectorAll('#clip-view img').length === 0)));
+
+  // settings survive a reload; keyboard: the first Tab stop is the skip link
+  const fontBefore = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.xterm-rows')).fontSize));
+  await page.reload();
+  await page.waitForFunction(() => document.getElementById('term-status').textContent === 'Connected', null, { timeout: 20000 });
+  const fontAfter = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.xterm-rows')).fontSize));
+  check('text size and height survive a page reload (stored on the server)', fontAfter === fontBefore && (await page.inputValue('#term-height')) === 'normal', `${fontBefore} -> ${fontAfter}`);
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.press('Tab');
+  check('keyboard: first Tab stop is the skip link', await page.evaluate(() => document.activeElement.className === 'skip'));
+  await page.keyboard.press('Enter');
+  check('keyboard: the skip link moves focus to the terminal', await page.evaluate(() => document.activeElement.id === 'terminal-host' || !!document.activeElement.closest('#terminal-host')));
+  const unlabeled = await page.evaluate(() => [...document.querySelectorAll('button, input, select, textarea')].filter((e) => !e.disabled && !(e.getAttribute('aria-label') || e.textContent.trim() || (e.labels && e.labels.length) || e.title)).map((e) => e.id || e.tagName));
+  check('every button, input and select has an accessible name', unlabeled.length === 0, unlabeled.join(','));
+  const lowContrast = await page.evaluate(() => {
+    const lum = (c) => { const [r, g, b] = c.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const bgOf = (e) => { for (let n = e; n; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (!/rgba?\(0, 0, 0, 0\)|transparent/.test(c)) return c; } return 'rgb(255,255,255)'; };
+    const bad = [];
+    for (const e of document.querySelectorAll('h1,h2,h3,p,li,label,summary,button,code,.chip,.badge,.hint-line,.label')) {
+      if (!e.offsetParent || !e.textContent.trim()) continue;
+      const cs = getComputedStyle(e); const fg = lum(cs.color); const bg = lum(bgOf(e));
+      const ratio = (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+      const big = parseFloat(cs.fontSize) >= 24 || (parseFloat(cs.fontSize) >= 18.66 && Number(cs.fontWeight) >= 700);
+      if (ratio < (big ? 3 : 4.5)) bad.push(`${e.tagName}.${e.className}:${ratio.toFixed(2)}`);
+    }
+    return [...new Set(bad)];
+  });
+  check('visible text meets WCAG AA contrast (4.5:1 normal, 3:1 large)', lowContrast.length === 0, lowContrast.slice(0, 8).join(' '));
+
+  // reset all through the page: needs the typed phrase, then everything starts over
+  await page.evaluate(() => { document.getElementById('tools').open = true; });
+  check('reset-all button is disabled until the phrase is typed', await page.locator('#reset-all-btn').isDisabled());
+  await page.fill('#reset-all-confirm', 'reset all progress');
+  check('a wrong-case phrase does not enable it', await page.locator('#reset-all-btn').isDisabled());
+  await page.fill('#reset-all-confirm', 'RESET ALL PROGRESS');
+  check('the exact phrase enables it', await page.locator('#reset-all-btn').isEnabled());
+  await Promise.all([page.waitForNavigation({ timeout: 20000 }), page.click('#reset-all-btn')]);
+  await page.waitForFunction(() => document.getElementById('term-status').textContent === 'Connected', null, { timeout: 30000 });
+  const afterReset = await page.locator('#level-nav').innerText();
+  check('after reset-all through the page, Level 0 is open again and nothing is done', !/done/.test(afterReset) && /Level 0/.test(afterReset));
+  const newCode = await (async () => { await page.click('#terminal-host'); await page.keyboard.type('cat readme\n'); await waitRows(/level 0 -> 1/); return ((await rows()).match(/\b[A-Za-z0-9]{32}\b/) || [])[0]; })();
+  check('the fresh instance hands out a different code', !!newCode && newCode !== code);
 
   const real = problems.filter((p) => !/favicon/i.test(p));
   check('no console errors or CSP violations', real.length === 0, real.join(' | '));

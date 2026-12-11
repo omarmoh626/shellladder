@@ -6,7 +6,7 @@ named `readme` in the home directory. Everything here (wording, owner/mode, code
 from ladderlib import LevelCtx, check, manifest_checks, probe_access, user_name
 
 NUMBER = 0
-ROLES = ("target",)
+ROLES = {"target": None}
 
 README = """\
 ShellLadder, level 0 -> 1

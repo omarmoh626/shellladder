@@ -31,6 +31,7 @@ import uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ladderlib as L  # noqa: E402
 import levels  # noqa: E402
+import services  # noqa: E402
 
 T_DATA, T_RESIZE, T_EXIT, T_CTRL, T_REQ = 0, 1, 2, 3, 4
 SOCK_DIR = "/run/ladder"
@@ -40,7 +41,7 @@ APP_GID = int(os.environ.get("LADDER_APP_GID", "11900"))
 BOOT_ID = uuid.uuid4().hex
 RING_MAX = 64 * 1024
 MAX_FRAME = 1 << 20
-MAX_SESSIONS = 8
+MAX_SESSIONS = 12
 TERM_RE = re.compile(r"^[A-Za-z0-9._+-]{1,40}$")
 PATH_ENV = "/usr/local/bin:/usr/bin:/bin:/usr/local/games:/usr/games"
 
@@ -147,9 +148,14 @@ class Session:
             pass
 
 
+def role_user(mod, level, role):
+    """Which account a terminal role logs in as. None means the level's own account."""
+    return mod.ROLES[role] or L.user_name(level)
+
+
 def spawn(level, role, cols, rows, term):
     mod = levels.load(level)
-    user = L.user_name(level)
+    user = role_user(mod, level, role)
     pw = pwd.getpwnam(user)
     pid, fd = pty.fork()
     if pid == 0:  # ---- child: becomes the learner's login shell
@@ -262,6 +268,7 @@ def _ctx(req):
 
 
 def _provision_full(ctx, mod):
+    ctx.cleanup_previous(L.load_manifest(ctx.level))
     ctx.common()
     ctx.restore_skeleton()
     mod.provision(ctx)
@@ -289,9 +296,11 @@ def op_provision(req):
 
 
 def _end_level_processes(n, reason):
+    mod = levels.load(n)
     for s in [s for s in sessions.values() if s.level == n]:
         kill_session(s, reason)
-    L.kill_user_processes(L.uid_of(L.user_name(n)))
+    for user in {L.user_name(n), *(u for u in mod.ROLES.values() if u)}:
+        L.kill_user_processes(L.uid_of(user))
 
 
 def op_scope(req):
@@ -360,6 +369,7 @@ def op_health(req):
         pok = False
     checks.append(L.check("passfile", "Level password file present with owner-only read", "infrastructure",
                           "ok" if pok else "fail", "" if pok else "missing or wrong permissions"))
+    checks += services.infra_checks()
     checks += mod.checks(ctx, manifest)
     return {"ok": True, "boot_id": BOOT_ID, "checks": checks,
             "sessions": [k for k, s in sessions.items() if s.level == n],
@@ -494,12 +504,25 @@ async def main():
     loop.add_signal_handler(signal.SIGTERM, stop.set)
     loop.add_signal_handler(signal.SIGINT, stop.set)
     loop.add_signal_handler(signal.SIGCHLD, poll_exits)
+    services.start_infra()
+    services.restore()
     log.info("ready boot_id=%s socket=%s", BOOT_ID, SOCK_PATH)
+
+    async def watch():
+        while True:
+            await asyncio.sleep(3)
+            try:
+                services.watchdog()
+            except Exception:  # noqa: BLE001
+                log.exception("watchdog")
+    watcher = asyncio.create_task(watch())
     await stop.wait()
+    watcher.cancel()
     log.info("shutting down: ending %d session(s)", len(sessions))
     server.close()
     for s in list(sessions.values()):
         kill_session(s, "shutdown")
+    services.stop_all()
     for n in levels.IMPLEMENTED:
         try:
             L.kill_user_processes(L.uid_of(L.user_name(n)), signal.SIGTERM)

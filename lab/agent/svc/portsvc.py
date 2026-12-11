@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""ShellLadder lab service host. Started by the root agent as:  python3 -I portsvc.py <config.json>
+
+It reads its configuration and TLS material while still root, binds its ports, then drops to the
+unprivileged service user. Learners cannot read this file or the configuration.
+
+Listener kinds (each listener is one TCP port on 127.0.0.1):
+  password  one line in; if it equals `expect`, answer with `reply`, otherwise a short refusal
+  echo      every line sent is sent straight back
+  key       like `password`, but the answer is `reply` (a private key) after a "Correct!" line
+  pin       lines of "<password> <4 digits>"; the connection stays open for further tries
+"""
+import json
+import os
+import socket
+import socketserver
+import ssl
+import sys
+import threading
+
+MAX_LINE = 512
+IDLE = 30
+
+
+def load_cfg(path):
+    with open(path) as f:
+        return json.load(f)
+
+
+def drop(uid, gid):
+    os.setgroups([])
+    os.setgid(gid)
+    os.setuid(uid)
+
+
+def make_handler(spec, tls_ctx, sem):
+    kind = spec["kind"]
+
+    class Handler(socketserver.BaseRequestHandler):
+        def handle(self):
+            if not sem.acquire(blocking=False):
+                return
+            conn = self.request
+            try:
+                conn.settimeout(IDLE)
+                if tls_ctx is not None:
+                    try:
+                        conn = tls_ctx.wrap_socket(conn, server_side=True)
+                    except (ssl.SSLError, OSError):
+                        return
+                self.serve(conn)
+            except (OSError, ssl.SSLError):
+                pass
+            finally:
+                sem.release()
+                try:
+                    if isinstance(conn, ssl.SSLSocket):
+                        try:
+                            conn = conn.unwrap()
+                        except (OSError, ssl.SSLError, ValueError):
+                            pass
+                    conn.close()
+                except OSError:
+                    pass
+
+        def lines(self, conn):
+            buf = b""
+            while True:
+                while b"\n" in buf:
+                    line, buf = buf.split(b"\n", 1)
+                    yield line.rstrip(b"\r").decode("utf-8", "replace")
+                try:
+                    chunk = conn.recv(4096)
+                except (socket.timeout, OSError, ssl.SSLError):
+                    return
+                if not chunk:
+                    if buf:   # input that ended without a newline still counts as a line
+                        yield buf.rstrip(b"\r").decode("utf-8", "replace")
+                    return
+                buf += chunk
+                if len(buf) > MAX_LINE and b"\n" not in buf:
+                    return
+
+        def serve(self, conn):
+            if kind in ("password", "key"):
+                for line in self.lines(conn):
+                    if line.strip() == spec["expect"]:
+                        conn.sendall((spec["reply"]).encode())
+                    else:
+                        conn.sendall(spec.get("refuse", "Wrong. Send this level's password as one line.\n").encode())
+                    return
+            elif kind == "echo":
+                for line in self.lines(conn):
+                    conn.sendall((line + "\n").encode())
+            elif kind == "pin":
+                conn.sendall(spec["banner"].encode())
+                for line in self.lines(conn):
+                    parts = line.split()
+                    if len(parts) == 2 and parts[0] == spec["expect"] and parts[1] == spec["pin"]:
+                        conn.sendall(spec["reply"].encode())
+                        return
+                    conn.sendall(spec["refuse"].encode())
+
+    return Handler
+
+
+class Server(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+    request_queue_size = 32
+
+
+def main():
+    cfg = load_cfg(sys.argv[1])
+    servers = []
+    sem = threading.BoundedSemaphore(cfg.get("max_conns", 32))
+    for spec in cfg["listeners"]:
+        ctx = None
+        if spec.get("tls"):
+            ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+            ctx.load_cert_chain(cfg["cert"], cfg["key"])
+        srv = Server(("127.0.0.1", spec["port"]), make_handler(spec, ctx, sem))
+        servers.append(srv)
+    drop(cfg["uid"], cfg["gid"])
+    threads = [threading.Thread(target=s.serve_forever, daemon=True) for s in servers]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+
+if __name__ == "__main__":
+    main()

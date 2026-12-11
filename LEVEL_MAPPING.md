@@ -17,14 +17,14 @@ Official baseline read: **2026-12-11** (spec said 2026-12-10).
 | Official transition | Local ID | Official page | Confidence | State | Local mechanic / difference |
 |---|---|---|---|---|---|
 | 0 → 1 | L00 | bandit0, bandit1 | verified-official | milestone A | See below. |
-| 1 → 2 | L01 | bandit2 | not-yet-read | todo (B) | |
-| 2 → 3 | L02 | bandit3 | not-yet-read | todo (B) | |
-| 3 → 4 | L03 | bandit4 | not-yet-read | todo (B) | |
-| 4 → 5 | L04 | bandit5 | not-yet-read | todo (B) | |
-| 5 → 6 | L05 | bandit6 | not-yet-read | todo (B) | |
-| 6 → 7 | L06 | bandit7 | not-yet-read | todo (B) | |
-| 7 → 8 | L07 | bandit8 | not-yet-read | todo (B) | |
-| 8 → 9 | L08 | bandit9 | not-yet-read | todo (B) | |
+| 1 → 2 | L01 | bandit2 | verified-official | batch 1: implemented | `rung01` home holds a file named `-` (owner rung02, group rung01, 0640). The code is a fresh HMAC value. Same lesson: a lone dash means standard input; use `./-`. |
+| 2 → 3 | L02 | bandit3 | verified-official | batch 1: implemented | Home holds a file with that exact name. Learner meets option parsing, `--`, quoting and Tab completion. Verified: `cat "--spaces in this filename--"` fails with `unrecognized option`, `cat ./"--spaces..."` works. |
+| 3 → 4 | L03 | bandit4 | verified-official | batch 1: implemented | `inhere/.unlisted` (0640). Plain `ls inhere` prints nothing; `ls -la` shows it. |
+| 4 → 5 | L04 | bandit5 | verified-official | batch 1: implemented | Ten files `-file00`..`-file09`. Nine are binary (NUL plus a byte above 0x7f; every third also has the sequence ESC ( 0 that really switches the terminal charset). One is plain text. The text file position is chosen per instance. |
+| 5 → 6 | L05 | bandit6 | verified-official | batch 1: implemented | 100 files in 20 directories (`maybe00`..`maybe19`), each with `-file1`..`-file3`, `spaces file1` and `.hidden`. Exactly one file matches all three properties. Decoys: executable text, same-size binary, near sizes. File and directory names need quoting. |
+| 6 → 7 | L06 | bandit7 | verified-official | batch 1: implemented | Target `rung07.dat` somewhere under a random location (owner rung07, group rung06, 0640, 33 bytes) plus decoys that match two of the three properties. `find /` prints many permission errors: the learner has to deal with stderr (`2>/dev/null`). |
+| 7 → 8 | L07 | bandit8 | verified-official | batch 1: implemented | `data.txt`, 6000 lines of `word<TAB>code`. Decoys: million, millions, billionth, thousandth. One line starts with `millionth`. |
+| 8 → 9 | L08 | bandit9 | verified-official | batch 1: implemented | `data.txt` with 10001 lines: 1000 distinct codes each repeated 10 times, plus one unique line, shuffled. `uniq` only compares neighbours, so `sort` first. |
 | 9 → 10 | L09 | bandit10 | not-yet-read | todo (B) | |
 | 10 → 11 | L10 | bandit11 | not-yet-read | todo (B) | |
 | 11 → 12 | L11 | bandit12 | not-yet-read | todo (B) | |
@@ -73,3 +73,26 @@ Official baseline read: **2026-12-11** (spec said 2026-12-10).
 - File ownership/modes are my design. I did not verify the live official file modes (the official pages do not state them).
 
 **Sources and confidence**: verified-official for the objective; implementation details are original.
+
+## Batch 1 detail: 1 → 2 … 8 → 9 (L01–L08)
+
+**Official facts read 2026-12-11** (own-word summaries; no official wording or passwords copied)
+- Page `bandit2` (1 → 2): the password is in a file called `-` in the home directory.
+- Page `bandit3` (2 → 3): the password is in a file called `--spaces in this filename--` in the home directory.
+- Page `bandit4` (3 → 4): the password is in a hidden file in the `inhere` directory.
+- Page `bandit5` (4 → 5): the password is in the only human-readable file in `inhere`; page tips `reset` for a scrambled terminal.
+- Page `bandit6` (5 → 6): somewhere under `inhere`: human-readable, 1033 bytes in size, not executable.
+- Page `bandit7` (6 → 7): somewhere on the server: owned by user bandit7, group bandit6, 33 bytes.
+- Page `bandit8` (7 → 8): the password is in `data.txt` next to the word `millionth`.
+- Page `bandit9` (8 → 9): the password is in `data.txt`, the only line that occurs just once.
+
+**Local implementation (all levels 1–8)**
+- Each level has a real login `rungNN` (UID 11000+N). Its home is real. Files that hold the next code are owned by the next user, group = this level user, mode 0640. The level user reads them through group permission. The next password file `/etc/ladder_pass/rung(N+1)` and the next home are denied (tested).
+- The terminal opens the level user's passwd shell directly (no SSH step for these levels, as in level 0). The SSH step returns for 13 → 14 and later.
+- Codes are 32 characters from HMAC-SHA256 of the local master secret; `reset-all` gives a new instance and new codes (replayed twice in the tests).
+- Placement of files and decoys is deterministic per instance (derived from the level secrets) so a level reset re-creates the same layout.
+
+**Known differences**
+- Official hosts tell the learner to log in with SSH on every level. Here the browser opens the terminal for the unlocked level.
+- Official file names and sizes were matched where the page states them (`-`, `--spaces in this filename--`, `inhere`, 1033 bytes, 33 bytes). Everything else (number of files, decoys, location of the 33-byte file, line counts) is my own design; the official pages do not state those internals.
+- On the official server L06 hides the file among system directories. Here the file lives under `/srv`, `/opt` and similar locations that the lab image really has, with decoys beside it.

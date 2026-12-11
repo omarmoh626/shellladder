@@ -7,12 +7,15 @@ a symlink.
 """
 import errno
 import hashlib
+import grp
 import json
 import os
 import pwd
+import random
 import re
 import shutil
 import signal
+import subprocess
 import time
 
 STATE_DIR = "/var/lib/ladder"
@@ -74,15 +77,16 @@ def _walk_to(dirfd, parts, mode_new=0o755, owner=None):
         raise
 
 
-def safe_write(root, rel, data, uid, gid, mode):
-    """Atomically create root/rel with given owner and mode. Replaces symlinks, never follows."""
+def safe_write(root, rel, data, uid, gid, mode, dir_owner=None):
+    """Atomically create root/rel with given owner and mode. Replaces symlinks, never follows.
+    Directories created on the way belong to `dir_owner` (default: the file's owner)."""
     if isinstance(data, str):
         data = data.encode()
     rootfd = open_dir_nofollow(root)
     try:
         parts = [p for p in rel.split("/") if p]
         name = parts[-1]
-        dfd = _walk_to(rootfd, parts[:-1], owner=(uid, gid))
+        dfd = _walk_to(rootfd, parts[:-1], owner=dir_owner or (uid, gid))
         try:
             tmp = f".ladder-tmp-{os.getpid()}-{time.monotonic_ns()}"
             fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=dfd)
@@ -99,10 +103,10 @@ def safe_write(root, rel, data, uid, gid, mode):
         os.close(rootfd)
 
 
-def safe_mkdir(root, rel, uid, gid, mode):
+def safe_mkdir(root, rel, uid, gid, mode, dir_owner=None):
     rootfd = open_dir_nofollow(root)
     try:
-        dfd = _walk_to(rootfd, [p for p in rel.split("/") if p], mode_new=mode, owner=(uid, gid))
+        dfd = _walk_to(rootfd, [p for p in rel.split("/") if p], mode_new=mode, owner=dir_owner or (uid, gid))
         try:
             os.fchown(dfd, uid, gid)
             os.fchmod(dfd, mode)
@@ -297,11 +301,85 @@ class LevelCtx:
         self.gid = self.pw.pw_gid
         self.home = self.pw.pw_dir
         self.files = []
+        self.services = []
+
+    @property
+    def next_user(self):
+        return user_name(self.level + 1)
 
     # -- identity helpers
     def uid_gid(self, owner, group):
         o = pwd.getpwnam(owner)
-        return o.pw_uid, __import__("grp").getgrnam(group).gr_gid
+        return o.pw_uid, grp.getgrnam(group).gr_gid
+
+    # -- deterministic data for this instance (same instance -> same files; new instance -> new data)
+    def rng(self, tag):
+        seed = hashlib.sha256(f"{self.secrets.get('own')}/{self.secrets.get('next')}/{tag}".encode()).digest()
+        return random.Random(int.from_bytes(seed, "big"))
+
+    ALPHA = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+
+    def fake_code(self, rng, n=32):
+        """Looks like an access code, is not one."""
+        return "".join(rng.choice(self.ALPHA) for _ in range(n))
+
+    def words(self, rng, n):
+        cons, vow = "bcdfghjklmnprstvwz", "aeiou"
+        out = []
+        for _ in range(n):
+            out.append("".join(rng.choice(cons) + rng.choice(vow) for _ in range(rng.randrange(2, 5))) + rng.choice(["", "", "n", "r", "s"]))
+        return out
+
+    # -- system paths outside the learner's home (root-owned parents, tracked so reset/reprovision can undo them)
+    def sys_write(self, path, data, owner, group, mode):
+        assert path.startswith("/") and not path.startswith(self.home + "/")
+        uid, gid = self.uid_gid(owner, group)
+        safe_write("/", path[1:], data, uid, gid, mode, dir_owner=(0, 0))
+        self.files.append({"path": path, "kind": "file", "mode": mode, "uid": uid, "gid": gid, "sys": True,
+                           "sha256": hashlib.sha256(data if isinstance(data, bytes) else data.encode()).hexdigest()})
+
+    def sys_dir(self, path, owner, group, mode, wipe=False):
+        """Create (or reset) a directory outside the home. With wipe=True everything inside is removed first."""
+        assert path.startswith("/") and not path.startswith(self.home + "/")
+        uid, gid = self.uid_gid(owner, group)
+        if wipe and os.path.isdir(path) and not os.path.islink(path):
+            wipe_dir_contents(path)
+        safe_mkdir("/", path[1:], uid, gid, mode, dir_owner=(0, 0))
+        self.files.append({"path": path, "kind": "dir", "mode": mode, "uid": uid, "gid": gid, "sys": True})
+
+    def sys_copy_binary(self, src, dest, owner, group, mode):
+        with open(src, "rb") as f:
+            data = f.read()
+        if dest.startswith(self.home + "/"):
+            self.write_file(dest, data, owner, group, mode)
+        else:
+            self.sys_write(dest, data, owner, group, mode)
+
+    def cleanup_previous(self, old_manifest):
+        """Remove system files that an earlier provisioning of this level created outside the home."""
+        for f in (old_manifest or {}).get("files", []):
+            if f.get("sys") and f["kind"] == "file":
+                try:
+                    st = os.lstat(f["path"])
+                    if not os.path.isdir(f["path"]) or os.path.islink(f["path"]):
+                        os.unlink(f["path"])
+                except FileNotFoundError:
+                    pass
+
+    def run_as(self, user, argv, env=None, cwd=None, stdin=None, timeout=30):
+        """Run a FIXED command line as `user` while provisioning (for example to build a git repository).
+        The argv is written by the level module, never by a learner. Returns stdout text."""
+        pw = pwd.getpwnam(user)
+        e = {"HOME": pw.pw_dir, "PATH": "/usr/local/bin:/usr/bin:/bin", "LANG": "C.UTF-8", "USER": user, "LOGNAME": user}
+        e.update(env or {})
+        r = subprocess.run(argv, user=pw.pw_uid, group=pw.pw_gid, extra_groups=[], env=e, cwd=cwd or pw.pw_dir,
+                           input=stdin, capture_output=True, timeout=timeout, text=True)
+        if r.returncode != 0:
+            raise RuntimeError(f"{argv[0]} failed ({r.returncode}): {r.stderr.strip()[:300]}")
+        return r.stdout
+
+    def service(self, name, cfg, tls=False):
+        self.services.append((name, cfg, tls))
 
     # -- provisioning primitives (all recorded in the manifest)
     def write_file(self, path, data, owner, group, mode, track=True):
@@ -333,6 +411,10 @@ class LevelCtx:
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         os.makedirs(PASS_DIR, mode=0o755, exist_ok=True)
         safe_write(PASS_DIR, self.user, own + "\n", self.uid, self.gid, 0o400)
+        nxt = self.secrets.get("next")
+        if nxt and SECRET_RE.match(nxt):
+            npw = pwd.getpwnam(self.next_user)
+            safe_write(PASS_DIR, self.next_user, nxt + "\n", npw.pw_uid, npw.pw_gid, 0o400)
         os.chown(self.home, self.uid, self.gid)
         os.chmod(self.home, 0o750)
         safe_mkdir(WORK_ROOT, self.user, self.uid, self.gid, 0o700)
@@ -345,6 +427,10 @@ class LevelCtx:
                     safe_write(self.home, name, f.read(), self.uid, self.gid, 0o644)
 
     def finish(self):
+        if self.services:
+            import services  # late import: services needs this module
+            for name, cfg, tls in self.services:
+                services.ensure(name, cfg, tls)
         save_manifest(self.level, {
             "level": self.level, "instance": self.instance, "files": self.files,
             "provisioned_at": int(time.time()),
@@ -396,3 +482,44 @@ def clear_dir_safely(path):
 def disk_usage_ok(path="/", min_free_mb=100):
     st = shutil.disk_usage(path)
     return st.free // (1024 * 1024) >= min_free_mb
+
+
+def std_scope(ctx, recreated=(), ended=(), kept=()):
+    return {
+        "recreated": [f"{ctx.home} (everything inside, including files you created)", *recreated],
+        "ended": [f"all processes owned by {ctx.user}, including open terminals for this level", *ended],
+        "kept": [f"/work/{ctx.user} (your persistent scratch directory)",
+                 "your progress, hints used and completion records", "other levels", *kept],
+    }
+
+
+def common_checks(ctx, manifest, readable=(), extra=()):
+    """Checks shared by every level: starting files, expected denials of the next level's data."""
+    out = []
+    for rel in readable:
+        path = f"{ctx.home}/{rel}"
+        r = probe_access(ctx.user, path, want_dir=os.path.isdir(path))
+        out.append(check("readable:" + rel, f"{rel} can be opened by this level's user", "infrastructure",
+                         "ok" if r == "ok" else ("changed" if r in ("ENOENT", "EACCES") else "unknown"),
+                         "" if r == "ok" else f"open() as {ctx.user} failed: {r}"))
+    out += manifest_checks(ctx, manifest)
+    out += list(extra)
+    nxt = user_name(ctx.level + 1)
+    r = probe_access(ctx.user, f"{PASS_DIR}/{nxt}")
+    if r == "EACCES":
+        st, detail = "ok", "Denied, as designed."
+    elif r == "ENOENT":
+        st, detail = "ok", "Not created yet: that level is not unlocked, so there is nothing to read."
+    else:
+        st, detail = "fail", f"Unexpected result ({r}). A future credential may be exposed: this is a lab fault."
+    out.append(check("deny_next_password", f"Expected denial: {ctx.user} cannot read the next level's password file",
+                     "restriction", st, detail))
+    try:
+        pwd.getpwnam(nxt)
+        r = probe_access(ctx.user, f"/home/{nxt}", want_dir=True)
+        out.append(check("deny_next_home", f"Expected denial: {ctx.user} cannot enter {nxt}'s home",
+                         "restriction", "ok" if r == "EACCES" else "fail",
+                         "Denied, as designed." if r == "EACCES" else f"Unexpected result ({r})."))
+    except KeyError:
+        pass
+    return out

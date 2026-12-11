@@ -1,16 +1,16 @@
 # STATUS
 
 States: `todo` · `implemented` · `tested-passed` · `tested-failed` · `blocked`.
-Last updated: 2026-12-11, end of **Milestone A**.
+Last updated: 2026-12-11, after **Milestone A closure** and **Milestone B batch 1** (levels 1–8).
 
 Where tests ran: Linux 6.18 cloud sandbox (Ubuntu 24.04), Docker Engine 29.9.3 (cgroup v1), Compose v5.7.1, Node 22, Chromium via Playwright. **No Windows machine was available.** Every Windows item is `todo` (unrun).
-Evidence: `docs/evidence/milestone-A-acceptance-run.log` (full run, 298 checks passed, 0 failed; re-run after the final Dockerfile, start.bat and browser-check changes), `docs/evidence/preflight-sandbox-linux.txt`.
+Evidence: `docs/evidence/batch1-acceptance-run.log` (full run `tests/run.sh`, **518 checks passed, 0 failed**: A closure + batch 1), `docs/evidence/milestone-A-acceptance-run.log` (earlier A-only run, 298 passed), `docs/evidence/preflight-sandbox-linux.txt`.
 
 ## Milestones
 | ID | Name | State |
 |----|------|-------|
 | A | Runtime + thin slice (launcher, 1 real level, validation, persistence, reset, reconnect) | **tested-passed on Linux/Docker**; Windows parts unrun |
-| B | Original progression (levels 1–32 + honest ending L33) | todo |
+| B | Original progression (levels 1–32 + honest ending L33) | **in progress**: batch 1 (L01–L08) tested-passed; batches 2–4 todo |
 | C | Learning support (Guided/Challenge, bridges, paper cards, replay, variations, review, backup/restore CLI) | todo |
 | D | Practical expansion (E01–E12 + capstone) | todo |
 | E | Final validation (full suite, packaging, Windows/browser smoke) | todo |
@@ -21,10 +21,22 @@ Index N = the level you stand in; its code unlocks N+1. L33 is the official endi
 | ID | State | Notes |
 |----|-------|-------|
 | L00 | tested-passed | recreates official 0 → 1 (read the intro file). Official page read 2026-12-11. |
-| L01–L32 | todo | milestone B. Level 1 unlocks after L00 and is shown as "not built yet" (API 409), never as a fake shell |
+| L01–L08 | tested-passed | batch 1. Official pages bandit2–bandit9 read 2026-12-11 (see `LEVEL_MAPPING.md`). Each solved through the real mechanic from its own UID in a real PTY; debrief "common mistakes" run for real; two fresh-instance replays after `reset-all` |
+| L09–L32 | todo | batches 2–4. The next unbuilt level unlocks but is shown as "not built yet" (API 409), never as a fake shell |
 | L33 | todo | official ending: page states level 34 does not exist |
 | E01–E12 | todo | milestone D |
 | CAP | todo | original capstone, milestone D |
+
+## Milestone A closure (done in this session)
+| Item | State | Evidence / note |
+|------|-------|------|
+| Pager (`more`, `less`) at 24, 6 and 50 rows; `v` in `more` starts the editor on a file | tested-passed | `t06_limits_pager` (20 checks). Facts learned and written into the test: `more` from a pipe prints `--More--` without a percentage and shows rows−1 lines; `v` works only for a real file (a pipe gives a bell) |
+| Submission rate limit (429) | tested-passed | `t06`: per level, 20 per minute (`LADDER_SUBMIT_MAX`), first 429 at request 16 in that test's own mix, recovers after the window |
+| `PUT /settings` validation and persistence, incl. reload | tested-passed | `t06` (API) and `browser_smoke` (reload keeps theme/size) |
+| Reset-all through the page button (phrase gating, fresh code) | tested-passed | `browser_smoke` |
+| Injection inertness (HTML in shell output and in the clipboard helper) | tested-passed | `browser_smoke`: rendered as text, no element created |
+| Keyboard path (first Tab = skip link, skip link focuses the terminal, F8 leaves the terminal) | tested-passed | `browser_smoke`. Found and fixed: the page auto-focused the terminal on load (a keyboard trap) |
+| Accessible names, WCAG contrast of text | tested-passed | `browser_smoke` (Chromium only; not a full audit) |
 
 ## Milestone A checklist
 | Item | State | Evidence / note |
@@ -52,9 +64,9 @@ Index N = the level you stand in; its code unlocks N+1. L33 is the official endi
 ## Required-test list from SPEC §12, as of Milestone A
 | Requirement | State |
 |---|---|
-| Every original challenge solvable | 1 of 33 built (L00): tested-passed. Rest: todo |
-| Correct/incorrect submissions | tested-passed for L00 (wrong, empty, whitespace-trimmed, repeat). **Rate limit (429) untested** |
-| Normal users cannot read validation secrets or future flags | tested-passed for what exists. The "next level password file" denial is only proven against a real file with another UID, because L01 does not exist yet; from `rung00` it currently reads "No such file" |
+| Every original challenge solvable | 9 of 34 built (L00–L08): tested-passed, incl. two fresh-instance replays. Rest: todo |
+| Correct/incorrect submissions | tested-passed (wrong, empty, whitespace-trimmed, repeat, wrong after completion). Rate limit tested |
+| Normal users cannot read validation secrets or future flags | tested-passed for L00–L08: from each level's own UID, the next password file and home are denied (EACCES), the next code appears in exactly one file the level hands out (grep over the readable trees) |
 | SSH/key and restricted-shell entry not bypassed | todo (no such level yet). Shell is the passwd login shell with argv0 `-bash`: tested |
 | Setuid, scheduler, TLS, coordination, Git hooks, resizing | setuid + resizing tested-passed. Scheduler/TLS/coordination/Git: todo |
 | Reset operations stay in scope | tested-passed for L00 |
@@ -63,16 +75,16 @@ Index N = the level you stand in; its code unlocks N+1. L33 is the official endi
 | Remediation tests | todo (milestone D) |
 | Solutions hidden until requested | tested-passed (API payloads and shipped JS contain no hint/solution text) |
 | Background processes, shutdown, reconnect | tested-passed |
-| UI cannot be injected through learner-controlled content | tested-passed by source scan (no HTML sinks) + CSP. No dynamic learner content is rendered yet, so **no injection payload test** exists |
+| UI cannot be injected through learner-controlled content | tested-passed by source scan (no HTML sinks) + CSP, plus a browser test that prints HTML in the terminal and pastes it in the clip field |
 | Local endpoints cannot launch host commands / accept untrusted origins | tested-passed |
 
 ## Not tested / known gaps (Milestone A)
 - Windows 10: launchers, PowerShell preflight, Docker Desktop (WSL 2, cgroup v2) behaviour, Windows line-ending handling. **Run `scripts\preflight.ps1` then `scripts\start.bat` and report what happens.**
-- Browsers other than Chromium. Keyboard-only use and contrast were designed for but not audited.
-- Pager (`less`/`man`) at small vs large terminal sizes: `stty size` resize tested at 10 and 30 rows; interactive pager not exercised.
-- Submission rate limit, `PUT /settings` persistence across reload, reset-all via the page button (API path tested).
+- Browsers other than Chromium. Keyboard-only use and contrast are tested in a narrow way (see closure table), not audited. Screen readers: untested.
+- Resource-limit stress test (fork bomb, memory hog): limits are declared and read back, never stressed.
+- Migration from an older database schema: only schema v1 exists, so the path is untested (planned with milestone C).
 - Sandbox build needed the `docker-compose.build-ca.yml` overlay because this sandbox inspects TLS. A normal network should not. Not verified without it.
-- Official pages for levels 1–32 not read yet (by design, read in batches before each level is built).
+- Official pages for levels 9–32 not read yet (by design, read in batches before each level is built).
 
 ## Fixes made while testing (for the record)
 - `python3-minimal` has no `asyncio`: switched to `python3`.
@@ -81,3 +93,18 @@ Index N = the level you stand in; its code unlocks N+1. L33 is the official endi
 - Health flagged a missing future-level password file as a lab fault. Missing is safe; fixed to "not created yet".
 - 42-column terminal in a side-by-side layout: restructured so the terminal gets ≥80 columns at 1366 px.
 - Reconnect notice scrolled out of view after replay: agent now marks end of replay, page prints the note after it.
+- Batch 1 test-harness bug: `t.run()` returned the echoed command and prompt redraws, so the first t10 run showed 33 false failures. Added `t.sh()` (markers on the same input line) and used it in the batch suites.
+- L04 provisioning could overwrite its own NUL byte with the `ESC ( 0` sequence or the high byte (positions collided), so a "binary" file could pass `grep -I`. Fixed: distinct positions, set last. Found by the fresh-instance replay (about 9% per instance).
+- L04's "common mistake" `file *` only fails inside `inhere`. Mistake entries now carry an optional `cwd` that the test harness honours.
+
+## Milestone B, batch 1 (L01–L08): what was built
+- Lab image: `openssh-server` configured through `/etc/ssh/sshd_config.d/10-ladder.conf` (loopback only, no root login, `AllowUsers rung* bench git*`), `cron`, `nmap`, `net-tools`, `lsof`, `tree`, `jq`, `bc`, `zip`, `unzip`, `dnsutils`, `ncurses-bin`. Setuid helpers `do_as`, `suconnect`, `uppershell` compile but **no level uses them yet** (batch 3/4).
+- Root agent supervises sshd, cron and per-level port services (`services.py`, `svc/portsvc.py`, user `ladsvc` UID 11800). Health check reports sshd/cron. Not exercised by a level yet.
+- App: levels L01–L08 content (3 hints, solution reveal, debrief), `GET /levels/:id` returns `terminals` and an optional `earned` credential, WebSocket upgrade refuses unknown roles.
+- Tests: `levelkit.mjs`, `solutions.mjs`, `t10_batch1.mjs` (186 checks).
+
+## Morning summary (kept current; read this first)
+- **Done and tested (518/518 on Linux/Docker):** Milestone A closure, Milestone B batch 1 (L00–L08).
+- **Committed:** see `git log`. One commit holds the A closure and batch 1 together, because the single tree is what the 518-check run validated.
+- **Next:** batch 2 (L09–L16): strings, base64, rot13, nested compression, SSH key login, plain/TLS port services, port scan with key return. Infrastructure for it (sshd, `portsvc.py`) is built and only lightly checked.
+- **Unrun/unknown:** everything Windows; offline start; resource stress; browsers other than Chromium.

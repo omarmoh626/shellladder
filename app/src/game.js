@@ -161,7 +161,7 @@ export class Game {
       this.q.setSetting.run('fontSize', String(v));
     }
     if (patch.termHeight !== undefined) {
-      if (!['compact', 'normal', 'tall'].includes(patch.termHeight)) throw new Error('bad termHeight');
+      if (!['tiny', 'compact', 'normal', 'tall'].includes(patch.termHeight)) throw new Error('bad termHeight');
       this.q.setSetting.run('termHeight', patch.termHeight);
     }
     return this.settings();

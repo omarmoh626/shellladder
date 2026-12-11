@@ -51,13 +51,14 @@ function showDialog(title, bodyNodes, actions) {
 let overview = null;
 let settings = { fontSize: 15, termHeight: 'normal' };
 let current = null;      // level detail
-let pane = null;         // terminal pane
-const HEIGHT_PX = { compact: 260, normal: 420, tall: 640 };
+let panes = [];          // terminal panes of the open level (first one is the main terminal)
+const pane0 = () => panes[0] || null;
+const HEIGHT_PX = { tiny: 110, compact: 260, normal: 420, tall: 640 };
 
 // ------------------------------------------------------------ terminal pane
 class TermPane {
-  constructor(host, levelId, role) {
-    this.host = host; this.levelId = levelId; this.role = role;
+  constructor(host, levelId, role, els = { chip: $('term-status'), banner: $('term-banner') }) {
+    this.host = host; this.levelId = levelId; this.role = role; this.els = els;
     this.status = 'connecting'; this.everConnected = false; this.retries = 0; this.closedByUs = false;
     this.term = new Terminal({
       fontFamily: 'ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace',
@@ -76,6 +77,7 @@ class TermPane {
         navigator.clipboard?.writeText(this.term.getSelection()).catch(() => {});
         return false;   // copy, do not send ^C
       }
+      if (ev.key === 'F8') { (document.getElementById('term-height') || document.body).focus(); return false; }  // leave the terminal by keyboard
       if (ev.ctrlKey && ev.shiftKey && k === 'v') {
         navigator.clipboard?.readText().then((t) => this.term.paste(t)).catch(() => {});
         return false;
@@ -98,10 +100,10 @@ class TermPane {
   send(o) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(o)); }
   setStatus(s, text, cls) {
     this.status = s;
-    const chip = $('term-status'); chip.textContent = text; chip.className = 'chip ' + (cls || '');
+    const chip = this.els.chip; chip.textContent = text; chip.className = 'chip ' + (cls || '');
   }
   banner(kind, text, actions = []) {
-    const b = $('term-banner'); clear(b);
+    const b = this.els.banner; clear(b);
     if (!kind) { b.hidden = true; return; }
     b.hidden = false; b.className = 'banner ' + kind;
     b.append(el('span', { text }), ...actions.map((a) => el('button', { type: 'button', text: a.label, onclick: a.run })));
@@ -204,7 +206,9 @@ function renderMission() {
       el('span', {}, el('b', { text: 'User ' }), el('code', { text: c.context.user })),
       el('span', {}, el('b', { text: 'Starts in ' }), el('code', { text: c.context.start })),
       el('span', {}, el('b', { text: c.context.where }))),
-    el('p', { class: 'hint-line', text: c.context.note }));
+    el('p', { class: 'hint-line', text: c.context.note }),
+    c.earned ? el('div', { class: 'earned' }, el('b', { text: c.earned.label }), el('code', { text: c.earned.value }),
+      el('button', { type: 'button', text: 'Copy', onclick: () => navigator.clipboard?.writeText(c.earned.value).catch(() => {}) })) : null);
   m.append(
     el('details', { open: true },
       el('summary', { text: 'Study aids (nothing here gives the answer)' }),
@@ -309,7 +313,7 @@ async function onHealth() {
   clear(body);
   const [cls, text] = VERDICT[r.verdict] || ['warn', r.verdict];
   body.append(el('p', { class: `result ${cls}`, text }));
-  const ws = pane ? pane.status : 'none';
+  const ws = pane0() ? pane0().status : 'none';
   const termLine = { connected: ['ok', 'Browser terminal connected'], connecting: ['unknown', 'Browser terminal is connecting'] }[ws] || ['fail', `Browser terminal is ${ws}. Use the banner above the terminal to reconnect.`];
   body.append(el('h3', { text: 'Your browser' }), el('ul', { class: 'checks' }, el('li', {}, el('span', { class: `st ${termLine[0]}`, text: ST_LABEL[termLine[0]] }), el('span', {}, termLine[1]))));
   for (const cat of ['infrastructure', 'restriction', 'learner', 'unknown']) {
@@ -332,7 +336,7 @@ async function onReset() {
   showDialog('Reset this level?', body, [
     { label: 'Cancel' },
     { label: 'Reset this level', danger: true, run: async () => {
-      try { await api(`/levels/${current.id}/reset`, { method: 'POST', body: { confirm: true } }); flash('Level reset. A new shell is opening.', 'ok'); pane?.connect(); }
+      try { await api(`/levels/${current.id}/reset`, { method: 'POST', body: { confirm: true } }); flash('Level reset. A new shell is opening.', 'ok'); panes.forEach((p) => p.connect()); }
       catch (e) { flash(e.message, 'bad'); }
     } },
   ]);
@@ -363,18 +367,27 @@ function renderLabChip() {
   c.textContent = overview.lab.reachable ? 'Lab: running' : 'Lab: not answering';
   c.className = 'chip';
 }
-async function openLevel(id) {
+async function openLevel(id, { focus = true } = {}) {
   current = await api(`/levels/${id}`);
-  pane?.dispose(); pane = null;
-  $('terminal-host').replaceChildren();
+  panes.forEach((p) => p.dispose()); panes = [];
+  $('terminal-host').replaceChildren(); clear($('extra-terminals'));
   $('term-label').textContent = current.terminals[0].label;
   renderMission(); renderNav();
   applyHeight();
-  pane = new TermPane($('terminal-host'), current.id, current.terminals[0].role);
-  pane.focus();
+  panes.push(new TermPane($('terminal-host'), current.id, current.terminals[0].role));
+  current.terminals.slice(1).forEach((t, i) => {
+    const chip = el('span', { class: 'chip', role: 'status', 'aria-live': 'polite', id: `term-status-${i + 2}`, text: 'Not connected' });
+    const banner = el('div', { class: 'banner', id: `term-banner-${i + 2}`, hidden: true });
+    const host = el('div', { class: 'term-host ' + settings.termHeight, id: `terminal-host-${i + 2}`, tabindex: '-1' });
+    $('extra-terminals').append(el('div', { class: 'extra-term' },
+      el('div', { class: 'term-bar' }, el('h3', { text: 'Second terminal' }), el('span', { class: 'label', text: t.label }), chip), banner, host));
+    panes.push(new TermPane(host, current.id, t.role, { chip, banner }));
+  });
+  if (focus) pane0().focus();
 }
 function applyHeight() {
   const h = $('terminal-host'); h.className = 'term-host ' + settings.termHeight;
+  document.querySelectorAll('#extra-terminals .term-host').forEach((x) => { x.className = 'term-host ' + settings.termHeight; });
   $('term-height').value = settings.termHeight;
 }
 
@@ -382,9 +395,9 @@ function applyHeight() {
 async function saveSettings(patch) {
   try { settings = await api('/settings', { method: 'PUT', body: patch }); } catch (e) { flash(e.message, 'bad'); }
 }
-$('font-minus').addEventListener('click', async () => { await saveSettings({ fontSize: settings.fontSize - 1 }); pane?.setFont(settings.fontSize); });
-$('font-plus').addEventListener('click', async () => { await saveSettings({ fontSize: settings.fontSize + 1 }); pane?.setFont(settings.fontSize); });
-$('term-height').addEventListener('change', async (e) => { await saveSettings({ termHeight: e.target.value }); applyHeight(); pane?.refit(); });
+$('font-minus').addEventListener('click', async () => { await saveSettings({ fontSize: settings.fontSize - 1 }); panes.forEach((p) => p.setFont(settings.fontSize)); });
+$('font-plus').addEventListener('click', async () => { await saveSettings({ fontSize: settings.fontSize + 1 }); panes.forEach((p) => p.setFont(settings.fontSize)); });
+$('term-height').addEventListener('change', async (e) => { await saveSettings({ termHeight: e.target.value }); applyHeight(); panes.forEach((p) => p.refit()); });
 
 // whitespace made visible, never sent anywhere
 $('clip-input').addEventListener('input', (e) => {
@@ -406,12 +419,14 @@ $('reset-all-btn').addEventListener('click', async () => {
   } catch (e) { $('reset-all-msg').textContent = e.message; }
 });
 
+document.querySelector('.skip').addEventListener('click', (e) => { e.preventDefault(); pane0()?.focus(); });
+
 // ------------------------------------------------------------ boot
 (async function main() {
   try {
     await refreshOverview();
     const first = overview.levels.find((l) => l.state === 'available') || overview.levels[0];
-    await openLevel(first.id);
+    await openLevel(first.id, { focus: false });
   } catch (e) {
     $('mission').append(el('p', { class: 'result bad', text: `Could not load the game: ${e.message}` }));
   }

@@ -107,6 +107,7 @@ suite t01_web_security
 suite t02_level0
 suite t03_terminal
 suite t04_reset_health
+suite t06_limits_pager
 
 echo; echo "== 3. persistence across restarts and rebuilds"
 SNAP_A=$(node_snapshot); echo "snapshot A: $(echo "$SNAP_A" | cut -c1-160)"
@@ -178,6 +179,10 @@ else
   [ $q -gt 0 ] && FAILED+=("browser_smoke: $q failing")
   [ $rc -ne 0 ] && [ $q -eq 0 ] && { FAIL=$((FAIL+1)); FAILED+=("browser_smoke crashed"); }
 fi
+
+echo; echo "== 6. original progression: batch 1 (levels 1-8), real mechanics from each level's own user"
+call POST /reset-all '{"confirm":"RESET ALL PROGRESS"}' >/dev/null; sleep 4
+suite t10_batch1
 
 echo; echo "=================================================="
 echo "RESULT: $PASS passed, $FAIL failed, ${#SKIPPED[@]} skipped"

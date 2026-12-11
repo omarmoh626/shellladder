@@ -75,6 +75,18 @@ export function openTerm(client, { level = 'L00', role = 'target', cols = 80, ro
       const out = t.buf.slice(0, m.index).replace(/\r/g, '');
       return { out, status: Number(m[1]) };
     };
+    /** Like run(), but returns only the command's own output: BEG/END markers are printed on the same input line,
+     *  so no prompt redraw or echoed command text lands between them. Do not pass commands that end in "&". */
+    t.sh = async (cmd, ms = 8000) => {
+      t.buf = ''; const id = Math.random().toString(36).slice(2, 8);
+      t.send(`printf '\\n@@BEG%s@@\\n' ${id}; ${cmd}; printf '\\n@@END%s:%s@@\\n' ${id} $?\n`);
+      const m = await t.waitFor(new RegExp(`@@END${id}:(\\d+)@@`), ms);
+      const head = t.buf.slice(0, m.index);
+      const b = head.indexOf(`@@BEG${id}@@`);
+      let out = b < 0 ? head : head.slice(b + `@@BEG${id}@@`.length);
+      out = out.replace(/\r/g, '').replace(/^\n/, '').replace(/\n$/, '');
+      return { out, status: Number(m[1]) };
+    };
     t.close = () => new Promise((r) => { if (t.closed) return r(); ws.once('close', r); ws.close(); });
     setTimeout(() => reject(new Error('open timeout')), 10000);
   });

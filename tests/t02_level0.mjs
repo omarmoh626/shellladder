@@ -6,7 +6,8 @@ const c = await newClient();
 console.log('Start state');
 let st = (await c.get('/state')).json;
 check('Level 0 is available', st.levels[0].id === 'L00' && st.levels[0].state === 'available');
-check('only built levels are listed, none pretend to exist', st.levels.length === 1 && st.pendingNext === null);
+const built = (await import('/app/src/content/index.js')).LEVELS.length;
+check('only built levels are listed, none pretend to exist', st.levels.length === built && st.pendingNext === null);
 check('Level 1 is locked', (await c.get('/levels/L01')).status === 403);
 
 console.log('Hidden until asked');
@@ -51,9 +52,9 @@ const again = (await c.post('/levels/L00/submit', { flag: code })).json;
 check('resubmitting is fine and not a new completion', again.correct === true && again.newlyCompleted === false && again.trimmed === false);
 st = (await c.get('/state')).json;
 check('Level 0 shows completed', st.levels[0].completed === true && st.levels[0].attempts >= 3);
-check('Level 1 is unlocked but honestly reported as not built', st.pendingNext?.id === 'L01' && st.pendingNext.state === 'not-built');
-const l1 = await c.get('/levels/L01');
-check('opening unbuilt Level 1 says not built (409), not a fake shell', l1.status === 409);
+check('Level 1 is unlocked and available now', st.levels[1].state === 'available' && st.pendingNext === null);
+check('Level 1 opens (200)', (await c.get('/levels/L01')).status === 200);
+check('Level 2 is still locked (403)', (await c.get('/levels/L02')).status === 403);
 check('debrief is now available', (await c.get('/levels/L00/debrief')).status === 200);
 
 console.log('Hints reveal one at a time');

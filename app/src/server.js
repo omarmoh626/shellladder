@@ -54,12 +54,14 @@ const csp = [
   "frame-ancestors 'none'", "base-uri 'none'", "form-action 'none'",
 ].join('; ');
 
-const submitTimes = [];
-const submitAllowed = () => {
+const submitTimes = new Map();   // level id -> timestamps of recent submissions
+const submitAllowed = (id) => {
   const t = Date.now();
-  while (submitTimes.length && t - submitTimes[0] > SUBMIT_LIMIT.windowMs) submitTimes.shift();
-  if (submitTimes.length >= SUBMIT_LIMIT.max) return false;
-  submitTimes.push(t); return true;
+  const list = submitTimes.get(id) || [];
+  while (list.length && t - list[0] > SUBMIT_LIMIT.windowMs) list.shift();
+  submitTimes.set(id, list);
+  if (list.length >= SUBMIT_LIMIT.max) return false;
+  list.push(t); return true;
 };
 
 // ------------------------------------------------------------------ http app
@@ -127,13 +129,15 @@ api.get('/levels/:id', (req, res) => {
     context: c.context, commands: c.commands, concepts: c.concepts, docs: c.docs,
     hints: game.revealedHints(c.id), hintTotal: c.hints.length,
     progress: game.progressView(c.id),
-    terminals: [{ role: 'target', label: `Target: ${c.context.user}@${c.context.host}` }],
+    terminals: c.terminals || [{ role: 'target', label: `Target: ${c.context.user}@${c.context.host}` }],
+    // Only the password of the account you are standing in, which you earned by finishing the previous level.
+    earned: c.earned ? { label: c.earned.label, value: game.passwordOf(c.number) } : null,
   });
 });
 
 api.post('/levels/:id/submit', (req, res) => {
   const L = levelOr404(req, res); if (!L) return;
-  if (!submitAllowed()) return res.status(429).json({ error: 'slow_down', message: 'Too many submissions in a minute. Wait a little.' });
+  if (!submitAllowed(L.id)) return res.status(429).json({ error: 'slow_down', message: 'Too many submissions in a minute. Wait a little.' });
   if (typeof req.body?.flag !== 'string' || req.body.flag.length > 256) return res.status(400).json({ error: 'bad_flag' });
   if (req.body.flag.trim() === '') return res.status(400).json({ error: 'empty', message: 'Paste the code you found first.' });
   const r = game.submit(L.id, req.body.flag);
@@ -262,6 +266,8 @@ server.on('upgrade', (req, socket, head) => {
   const role = url.searchParams.get('role') || 'target';
   const n = levelNumber(id);
   if (n === null || !BY_ID.has(id) || !game.isUnlocked(id)) return WS_DENY(socket, 403, 'Forbidden');
+  const roles = (BY_ID.get(id).terminals || [{ role: 'target' }]).map((t) => t.role);
+  if (!roles.includes(role)) return WS_DENY(socket, 404, 'Not Found');
   const params = {
     n, role, cols: clamp(url.searchParams.get('cols'), 10, 500, 80), rows: clamp(url.searchParams.get('rows'), 2, 200, 24),
     term: url.searchParams.get('term') || 'xterm-256color',

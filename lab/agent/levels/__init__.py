@@ -1,7 +1,7 @@
 """Level registry. A level exists only if its module is listed here."""
 import importlib
 
-IMPLEMENTED = [0]
+IMPLEMENTED = list(range(0, 9))
 
 
 def load(n):
