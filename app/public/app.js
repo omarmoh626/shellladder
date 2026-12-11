@@ -133,7 +133,7 @@ class TermPane {
         if (this.pendingNote) { this.note(this.pendingNote); this.pendingNote = null; }
       } else if (m.t === 'exit') {
         this.exited = true;
-        const why = { reset: 'This level was reset.', shutdown: 'The lab is shutting down.', killed: 'The shell was stopped.' }[m.reason] || 'The shell ended.';
+        const why = { reset: 'This level was reset.', shutdown: 'The lab is shutting down.', killed: 'The shell was stopped.', limit: 'This shell was ended to make room for a newer one (the lab keeps at most 12 shells; the one unused for longest goes first).' }[m.reason] || 'The shell ended.';
         this.setStatus('exited', 'Shell ended', 'warn');
         this.banner('warn', why + ' Files you saved elsewhere are unaffected.', [{ label: 'Start a new shell', run: () => this.connect() }]);
       } else if (m.t === 'evicted') {

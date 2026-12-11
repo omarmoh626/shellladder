@@ -227,6 +227,11 @@ api.post('/reset-all', async (req, res, next) => {
   try {
     if (req.body?.confirm !== 'RESET ALL PROGRESS') return res.status(400).json({ error: 'confirm_required' });
     const r = game.resetAll();
+    // The old instance's shells and processes must not outlive it (they would also hold session slots). Level 0 is
+    // re-provisioned by the sync below, which ends its own processes.
+    for (const l of LEVELS) {
+      if (l.number > 0) await withLabLock(() => call('kill', { level: l.number, all: true })).catch(() => {});
+    }
     await syncLab();
     res.json({ ok: true, backup: path.basename(r.backup) });
   } catch (e) { next(e); }

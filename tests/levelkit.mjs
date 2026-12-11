@@ -55,13 +55,16 @@ export async function verifyMistakes(t, n) {
       const waiting = !PROMPT.test(stripAnsi(t.buf).replace(/^.*\n/, ''));
       t.send('\x03'); await t.waitFor(PROMPT, 5000).catch(() => {});
       await sleep(150);
+      const printed = m.expect ? stripAnsi(t.buf).includes(m.expect) : true;
       check(`${label} really waits for input (as the explanation says)`, waiting, JSON.stringify(stripAnsi(t.buf).slice(0, 80)));
+      if (m.expect) check(`${label} prints "${m.expect}" before it waits`, printed, JSON.stringify(stripAnsi(t.buf).slice(0, 160)));
     } else if (m.verify === 'silent') {
       const r = await t.sh(m.attempt, 30000);
       check(`${label} prints nothing (as the explanation says)`, stripAnsi(r.out).trim() === '', JSON.stringify(r.out.slice(0, 80)));
     } else {
       const r = await t.sh(m.cwd ? `(cd ${m.cwd} && ${m.attempt})` : m.attempt, 60000);
-      check(`${label} really prints "${m.error.slice(0, 50)}"`, stripAnsi(r.out).includes(m.error), JSON.stringify(stripAnsi(r.out).slice(0, 160)));
+      const seen = [m.error, ...(m.alt || [])].some((x) => stripAnsi(r.out).includes(x));
+      check(`${label} really prints "${m.error.slice(0, 50)}"${m.alt ? ' (or ' + m.alt.join(' / ') + ')' : ''}`, seen, JSON.stringify(stripAnsi(r.out).slice(0, 160)));
     }
   }
 }
@@ -88,29 +91,32 @@ export async function readableCopies(t, code) {
   return stripAnsi(r.out).split('\n').map((s) => s.trim()).filter((s) => s.startsWith('/'));
 }
 
-/** Facts every level must satisfy from its own user's point of view. */
-export async function isolation(t, n) {
-  const me = `rung${String(n).padStart(2, '0')}`; const nx = `rung${String(n + 1).padStart(2, '0')}`;
+/** Facts every level must satisfy from its own user's point of view.
+ *  opts.who: the account the terminal really is (default rungNN); opts.ownReadable=false when that account may not read the level's own password file. */
+export async function isolation(t, n, opts = {}) {
+  const lvl = `rung${String(n).padStart(2, '0')}`; const nx = `rung${String(n + 1).padStart(2, '0')}`;
+  const me = opts.who || lvl;
   const id = await t.sh('id -un');
   check(`L${n}: the terminal is a login as ${me}`, stripAnsi(id.out).trim() === me, stripAnsi(id.out));
   const np = await t.sh(`cat /etc/ladder_pass/${nx}`);
   check(`L${n}: ${nx}'s password file exists but is denied to ${me}`, np.status !== 0 && /Permission denied/.test(np.out), stripAnsi(np.out));
   const nh = await t.sh(`ls /home/${nx}`);
   check(`L${n}: ${nx}'s home is denied`, nh.status !== 0 && /Permission denied/.test(nh.out));
-  const own = await t.sh(`cat /etc/ladder_pass/${me}`);
-  check(`L${n}: own password file is readable and is the code earned at the previous level`, codeIn(own.out) === passwordOf(n));
+  const own = await t.sh(`cat /etc/ladder_pass/${lvl}`);
+  if (opts.ownReadable === false) check(`L${n}: ${lvl}'s password file is denied to ${me} (the page hands the earned code out instead)`, own.status !== 0 && /Permission denied/.test(own.out));
+  else check(`L${n}: own password file is readable and is the code earned at the previous level`, codeIn(own.out) === passwordOf(n));
 }
 
 /** One level, from its own user's terminal. `copies` = how many readable files may hold the NEXT code verbatim
  *  (1 for a plain file; 0 when the file only holds an encoded form, or a service/ssh login hands it out). */
 export function levelRunner(c) {
-  return async function level(n, body, { copies = 1 } = {}) {
+  return async function level(n, body, { copies = 1, who, ownReadable } = {}) {
     console.log(`\nLevel ${n}`);
     const t = await term(c, n);
     try {
       const nav = (await c.get(`/levels/${lid(n)}`)).json;
       check(`L${n}: detail names the level, its official step and the terminal`, nav.number === n && /→/.test(nav.official) && nav.terminals[0].role === 'target');
-      await isolation(t, n);
+      await isolation(t, n, { who, ownReadable });
       const found = await body(t);
       const hits = await readableCopies(t, flagOf(n));
       check(`L${n}: the next code appears verbatim in ${copies} file(s) the learner can read (${hits.join(', ') || 'none'})`, hits.length === copies, JSON.stringify(hits));

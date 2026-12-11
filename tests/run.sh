@@ -188,6 +188,14 @@ echo; echo "== 7. original progression: batch 2 (levels 9-16), services, TLS and
 call POST /reset-all '{"confirm":"RESET ALL PROGRESS"}' >/dev/null; sleep 4
 suite t11_batch2
 
+echo; echo "== 8. original progression: batch 3 (levels 17-24), diff, logout login, setuid helpers, cron and a pin service"
+call POST /reset-all '{"confirm":"RESET ALL PROGRESS"}' >/dev/null; sleep 4
+suite t12_batch3
+
+echo; echo "== 9. shell limit: the oldest detached shell makes room, attached shells stay, reset-all ends old shells"
+call POST /reset-all '{"confirm":"RESET ALL PROGRESS"}' >/dev/null; sleep 4
+suite t14_sessions
+
 echo; echo "=================================================="
 echo "RESULT: $PASS passed, $FAIL failed, ${#SKIPPED[@]} skipped"
 for s in "${SKIPPED[@]:-}"; do [ -n "$s" ] && echo "  skipped: $s"; done

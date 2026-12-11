@@ -56,6 +56,7 @@ export function openTerm(client, { level = 'L00', role = 'target', cols = 80, ro
       const m = JSON.parse(data.toString()); t.events.push(m);
       if (m.t === 'session') { t.session = m; resolve(t); }
       if (m.t === 'exit') t.exit = m;
+      if (m.t === 'error') reject(Object.assign(new Error(`terminal refused: ${m.error}`), { wsError: m }));
     });
     ws.on('close', () => { t.closed = true; });
     ws.on('error', reject);
@@ -88,7 +89,7 @@ export function openTerm(client, { level = 'L00', role = 'target', cols = 80, ro
       return { out, status: Number(m[1]) };
     };
     t.close = () => new Promise((r) => { if (t.closed) return r(); ws.once('close', r); ws.close(); });
-    setTimeout(() => reject(new Error('open timeout')), 10000);
+    setTimeout(() => reject(new Error('open timeout')), 40000);   // the app provisions every unlocked level in a queue: right after a reset-all plus fast-forward the first open can wait behind it
   });
 }
 

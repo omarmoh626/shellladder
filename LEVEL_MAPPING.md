@@ -33,14 +33,14 @@ Official baseline read: **2026-12-11** (spec said 2026-12-10).
 | 14 → 15 | L14 | bandit15 | verified-official | batch 2: implemented | Service on 127.0.0.1:30000 run by the unprivileged `ladsvc` user: one line in, the next code out. The service configuration with the codes is root-only. |
 | 15 → 16 | L15 | bandit16 | verified-official | batch 2: implemented | TLS service on 127.0.0.1:30001 with a self-signed certificate (EC, 10 years, kept across restarts). `s_client -quiet` is needed; without it the client reports DONE and the answer is usually lost. The CONNECTED COMMANDS behaviour (Q, R, k, K) is real. |
 | 16 → 17 | L16 | bandit17 | verified-official | batch 2: implemented | Five listeners on random ports in 31000-32000 per instance: three plain echo, one TLS echo, one TLS service that answers with a sentence and a private SSH key for `rung17`. Echo is byte-for-byte, so a TLS echo port keeps the connection open. The key is saved by the learner, so ssh enforces mode 600 (real UNPROTECTED PRIVATE KEY FILE error). |
-| 17 → 18 | L17 | bandit18 | not-yet-read | todo (B) | |
-| 18 → 19 | L18 | bandit19 | not-yet-read | todo (B) | shell startup file; real login shell |
-| 19 → 20 | L19 | bandit20 | not-yet-read | todo (B) | setuid helper |
-| 20 → 21 | L20 | bandit21 | not-yet-read | todo (B) | two panes |
-| 21 → 22 | L21 | bandit22 | not-yet-read | todo (B) | cron |
-| 22 → 23 | L22 | bandit23 | not-yet-read | todo (B) | cron |
-| 23 → 24 | L23 | bandit24 | not-yet-read | todo (B) | cron |
-| 24 → 25 | L24 | bandit25 | not-yet-read | todo (B) | |
+| 17 → 18 | L17 | bandit18 | verified-official | batch 3: implemented | `passwords.old` and `passwords.new`, 100 lines each, identical except one line, which holds the next code. `diff` shows it; the line marked `>` is the new one. Same lesson. |
+| 18 → 19 | L18 | bandit19 | verified-official | batch 3: implemented | The terminal for this level is the workbench account `bench` (labelled as such). The learner logs in to `rung18` with a real `ssh` and the earned password (shown in the level box). `rung18`'s `.bashrc` ends with a farewell line and `exit`, so an interactive login is cut off at once. `ssh rung18@localhost cat readme` works because a command run through ssh is non-interactive. |
+| 19 → 20 | L19 | bandit20 | verified-official | batch 3: implemented | `rung20-do`, a real setuid binary (4750, owner rung20, group rung19) that runs a command with the effective identity of rung20. It sits in the home on the image overlay file system, not on a volume. |
+| 20 → 21 | L20 | bandit21 | verified-official | batch 3: implemented | `suconnect`, a real setuid binary (4750, owner rung21, group rung20). It connects to a local port you choose, reads one line, compares it with the code of this level and, if equal, sends the next code. The learner runs a listener of their own in a second terminal (the level lists two terminals). |
+| 21 → 22 | L21 | bandit22 | verified-official | batch 3: implemented | Real cron job in `/etc/cron.d/ladder-rung22`, every minute, run as rung22. The root-owned script copies rung22's code to a randomly named file in `/tmp` and makes it world-readable. The job runs once at provisioning so the file exists immediately. |
+| 22 → 23 | L22 | bandit23 | verified-official | batch 3: implemented | Same pattern; the output name is the md5 of a sentence that contains the user name, so the learner has to read the script and repeat the computation for rung23. |
+| 23 → 24 | L23 | bandit24 | verified-official | batch 3: implemented | A real cron job as rung24 runs every executable file in `/var/spool/rung24/foo` that is owned by rung23, then deletes it. The folder is `drwxrwx-wx root rung24`: the learner can add files but not list them. The job kills a script after 60 s. |
+| 24 → 25 | L24 | bandit25 | verified-official | batch 3: implemented | Service on 127.0.0.1:30002 (run by `ladsvc`): one line of `<code> <four digits>` per try, the connection stays open after a wrong try. The pin is random per instance. |
 | 25 → 26 | L25 | bandit26 | not-yet-read | todo (B) | restricted login shell, PTY resize |
 | 26 → 27 | L26 | bandit27 | not-yet-read | todo (B) | official-sparse expected |
 | 27 → 28 | L27 | bandit28 | not-yet-read | todo (B) | Git client/server |
@@ -120,3 +120,28 @@ Official baseline read: **2026-12-11** (spec said 2026-12-10).
 - The official host serves SSH on a non-standard port (see the level 0 page). This lab uses the standard port 22 on its loopback address, reachable only from inside the lab.
 - Official 15 → 16 and 16 → 17 do not state how many ports or which are TLS beyond the text above. The counts here (5 listeners, 2 TLS) are my design.
 - `nmap -sV` takes about a minute and a half against the five listeners (measured: 95 s). That is the tool's own probing behaviour against these services.
+
+## Batch 3 detail: 17 → 18 … 24 → 25 (L17–L24)
+
+**Official facts read 2026-12-11** (own-word summaries; no official wording or passwords copied)
+- Page `bandit18` (17 → 18): two files in the home differ in exactly one line; that line holds the password.
+- Page `bandit19` (18 → 19): the account's `.bashrc` was modified so that logging in with ssh logs you out at once.
+- Page `bandit20` (19 → 20): a setuid helper runs a command as the next user; the helper's own file mode shows how it works.
+- Page `bandit21` (20 → 21): a setuid program connects to a localhost port you choose, reads one line, compares it with the current password, and sends the next password if they match. The page suggests running your own listener in the background or in a second session.
+- Pages `bandit22`, `bandit23`, `bandit24` (21 → 22, 22 → 23, 23 → 24): the first two are cron jobs; read the job and its script. The third makes you write a script that a cron job will run for you, and the job removes it afterwards.
+- Page `bandit25` (24 → 25): a daemon on a local port expects the current password and a four-digit pin on one line; there is no way around trying all pins, and one connection is enough.
+
+**Local implementation**
+- Level 18's terminal is the account `bench` (UID 11500), a normal learner-side account of the lab with no special rights, so the real `ssh rung18@localhost` login is the puzzle. The page shows the earned password for rung18 (it is the code the learner found at level 17), because the learner must type it to ssh. It is shown only on level 18, never earlier. `bench` is cleaned at every provisioning of this level (home, `/tmp`, `/var/tmp`, `/dev/shm`).
+- The startup-file puzzle uses a real file: `~rung18/.bashrc` is the Ubuntu skeleton file plus two appended lines. Ubuntu's sshd runs a non-interactive remote command through the user's shell, which reads `.bashrc`, but the skeleton returns early when the shell is not interactive, so the appended lines are not reached. This is the real behaviour of the installed tools, checked by the test suite.
+- Levels 19 and 20 use two small C programs, compiled in a build stage of the lab image and kept root-owned under `/opt/ladder/bin`; provisioning copies each into the level's home with mode 4750. Setuid really works: the home is on the image overlay file system, there is no `nosuid` mount, and the lab runs with `no-new-privileges` off.
+- Level 20 lists two terminals (`target` and `second`), both logins as rung20, in two different shell processes.
+- Levels 21–23 use the real `cron` daemon of the lab, started by the agent. Level 23's job runs only files owned by rung23, with a 60 s limit, and always deletes them.
+- Level 24's service is `portsvc.py` kind `pin`; after a correct line it half-closes the connection and drains what the client is still sending, so the reply is not lost to a TCP reset when the client streams thousands of tries.
+
+**Known differences**
+- Official level 18 → 19 happens on a remote host; here the learner starts on the workbench terminal and uses ssh to the loopback address of the same lab.
+- The official hint files and exact list of tools differ; this project has three revealable hints instead.
+- Cron timing: official jobs run each minute; so do these. Level 21 and 22 results exist from the first second (job run once at provisioning); level 23 needs up to about a minute.
+- Pin and ports are random per instance (30002 is fixed).
+

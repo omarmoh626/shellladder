@@ -37,7 +37,7 @@ The lab keeps a per-level **manifest** (root-only, `/var/lib/ladder/manifests`) 
 
 The agent allocates a PTY with `pty.fork`, drops to the level user (`initgroups`, `setgid`, `setuid`), builds a clean environment, and `exec`s the user's passwd shell with `argv[0] = -<shell>` so it is a true login shell (startup files and, later, custom shells behave as on a real login). SIGPIPE is restored to the default (Python ignores it, which would change pipeline behaviour).
 
-Sessions persist in the agent with a 64 KiB scrollback ring. Reconnecting after a browser or app disconnect re-attaches to the same shell and replays the ring. A lab restart or level reset ends shells; the page says so. A second viewer evicts the first.
+Sessions persist in the agent with a 64 KiB scrollback ring. Reconnecting after a browser or app disconnect re-attaches to the same shell and replays the ring. A lab restart or level reset ends shells; the page says so. A second viewer evicts the first. The agent keeps at most 12 shells: when a 13th is needed, the shell nobody has been attached to for longest is ended (a shell somebody is attached to is never taken away; if all twelve are attached, the new one is refused with `too_many_sessions`). `reset-all` ends every shell and every process of the old instance (`kill` with `all`), so old shells neither survive the reset nor hold slots.
 
 ## Web protections
 

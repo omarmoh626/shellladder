@@ -1,16 +1,16 @@
 # STATUS
 
 States: `todo` · `implemented` · `tested-passed` · `tested-failed` · `blocked`.
-Last updated: 2026-12-11, after **Milestone B batch 2** (levels 9–16).
+Last updated: 2026-12-11, after **Milestone B batch 3** (levels 17–24).
 
 Where tests ran: Linux 6.18 cloud sandbox (Ubuntu 24.04), Docker Engine 29.9.3 (cgroup v1), Compose v5.7.1, Node 22, Chromium via Playwright. **No Windows machine was available.** Every Windows item is `todo` (unrun).
-Evidence: `docs/evidence/batch1-acceptance-run.log` (full run `tests/run.sh`, **518 checks passed, 0 failed**: A closure + batch 1), `docs/evidence/milestone-A-acceptance-run.log` (earlier A-only run, 298 passed), `docs/evidence/preflight-sandbox-linux.txt`.
+Evidence: `docs/evidence/batch3-acceptance-run.log` (full run `tests/run.sh` with batches 1–3: **984 passed, 2 failed**; the 2 failures are two stale `t11` expectations that still said "level 17 is not built", corrected afterwards; see the batch 3 section for the re-runs), `docs/evidence/batch1-acceptance-run.log` (full run, **518 passed, 0 failed**: A closure + batch 1), `docs/evidence/milestone-A-acceptance-run.log` (earlier A-only run, 298 passed), `docs/evidence/preflight-sandbox-linux.txt`.
 
 ## Milestones
 | ID | Name | State |
 |----|------|-------|
 | A | Runtime + thin slice (launcher, 1 real level, validation, persistence, reset, reconnect) | **tested-passed on Linux/Docker**; Windows parts unrun |
-| B | Original progression (levels 1–32 + honest ending L33) | **in progress**: batches 1 (L01–L08) and 2 (L09–L16) tested-passed; batches 3–4 todo |
+| B | Original progression (levels 1–32 + honest ending L33) | **in progress**: batches 1 (L01–L08), 2 (L09–L16) and 3 (L17–L24) tested-passed; batch 4 todo |
 | C | Learning support (Guided/Challenge, bridges, paper cards, replay, variations, review, backup/restore CLI) | todo |
 | D | Practical expansion (E01–E12 + capstone) | todo |
 | E | Final validation (full suite, packaging, Windows/browser smoke) | todo |
@@ -23,7 +23,8 @@ Index N = the level you stand in; its code unlocks N+1. L33 is the official endi
 | L00 | tested-passed | recreates official 0 → 1 (read the intro file). Official page read 2026-12-11. |
 | L01–L08 | tested-passed | batch 1. Official pages bandit2–bandit9 read 2026-12-11 (see `LEVEL_MAPPING.md`). Each solved through the real mechanic from its own UID in a real PTY; debrief "common mistakes" run for real; two fresh-instance replays after `reset-all` |
 | L09–L16 | tested-passed | batch 2. Official pages bandit10–bandit17 read 2026-12-11. `t11_batch2` (218 checks): real strings/base64/ROT13/nested-archive work, a real key login against the real sshd (L13, L16), real TCP and TLS services (L14–L16), `nmap` port scan, two fresh-instance replays. Debrief "common mistakes" and alternatives were run for real and several were corrected |
-| L17–L32 | todo | batches 3–4. The next unbuilt level unlocks but is shown as "not built yet" (API 409), never as a fake shell |
+| L17–L24 | tested-passed | batch 3. Official pages bandit18–bandit25 read 2026-12-11. `t12_batch3` (230 checks): `diff`; a real `ssh` login that logs you out again (from the workbench account); two real setuid helpers (one needs two terminals); three real cron jobs (waiting for cron to fire); a pin service brute-forced over one connection; two fresh-instance replays |
+| L25–L32 | todo | batch 4. The next unbuilt level unlocks but is shown as "not built yet" (API 409), never as a fake shell |
 | L33 | todo | official ending: page states level 34 does not exist |
 | E01–E12 | todo | milestone D |
 | CAP | todo | original capstone, milestone D |
@@ -85,7 +86,7 @@ Index N = the level you stand in; its code unlocks N+1. L33 is the official endi
 - Resource-limit stress test (fork bomb, memory hog): limits are declared and read back, never stressed.
 - Migration from an older database schema: only schema v1 exists, so the path is untested (planned with milestone C).
 - Sandbox build needed the `docker-compose.build-ca.yml` overlay because this sandbox inspects TLS. A normal network should not. Not verified without it.
-- Official pages for levels 9–32 not read yet (by design, read in batches before each level is built).
+- Official pages for levels 25–33 are read in batch 4, right before those levels are built.
 
 ## Fixes made while testing (for the record)
 - `python3-minimal` has no `asyncio`: switched to `python3`.
@@ -99,7 +100,7 @@ Index N = the level you stand in; its code unlocks N+1. L33 is the official endi
 - L04's "common mistake" `file *` only fails inside `inhere`. Mistake entries now carry an optional `cwd` that the test harness honours.
 
 ## Milestone B, batch 1 (L01–L08): what was built
-- Lab image: `openssh-server` configured through `/etc/ssh/sshd_config.d/10-ladder.conf` (loopback only, no root login, `AllowUsers rung* bench git*`), `cron`, `nmap`, `net-tools`, `lsof`, `tree`, `jq`, `bc`, `zip`, `unzip`, `dnsutils`, `ncurses-bin`. Setuid helpers `do_as`, `suconnect`, `uppershell` compile but **no level uses them yet** (batch 3/4).
+- Lab image: `openssh-server` configured through `/etc/ssh/sshd_config.d/10-ladder.conf` (loopback only, no root login, `AllowUsers rung* bench git*`), `cron`, `nmap`, `net-tools`, `lsof`, `tree`, `jq`, `bc`, `zip`, `unzip`, `dnsutils`, `ncurses-bin`. Setuid helpers `do_as` and `suconnect` are used by levels 19–20 (batch 3); `uppershell` waits for level 32.
 - Root agent supervises sshd, cron and per-level port services (`services.py`, `svc/portsvc.py`, user `ladsvc` UID 11800). Health check reports sshd/cron. Not exercised by a level yet.
 - App: levels L01–L08 content (3 hints, solution reveal, debrief), `GET /levels/:id` returns `terminals` and an optional `earned` credential, WebSocket upgrade refuses unknown roles.
 - Tests: `levelkit.mjs`, `solutions.mjs`, `t10_batch1.mjs` (186 checks).
@@ -112,8 +113,16 @@ Index N = the level you stand in; its code unlocks N+1. L33 is the official endi
 - `levelkit.verifyDocs`: every `man X` page named by a level must exist in the lab image. Checked once by a lab-side probe for all 38 names (all present after the L04 fix); it is part of `t11` from the next run on.
 - Test harness: `t.sh()` with same-line markers (see batch 1).
 
+## Milestone B, batch 3 (L17–L24): what was built, what testing changed
+- Levels: L17 diff of two lists; L18 starts on the workbench account `bench` and logs in to `rung18` with a real `ssh` (the account's `.bashrc` ends every interactive session); L19 real setuid `rung20-do` (4750, on the overlay file system); L20 real setuid `suconnect`, with two terminals; L21–L23 real `cron` jobs (`/etc/cron.d`, run as the next user; L23 runs files owned by rung23 from a drop folder and deletes them); L24 pin service on port 30002.
+- `t12_batch3` found and fixed: the pin service closed the connection while the client was still streaming tries, so the kernel sent a TCP reset that threw away the reply (flaky: a replay got no code). The service now half-closes and drains before closing. Test added for both try orders, three rounds.
+- **Real defect found by the harness, fixed:** the lab keeps at most 12 shells and never ended any, so after visiting 12 levels no new terminal could open; also `reset-all` left the old instance's shells running. The agent now ends the shell that nobody has been attached to for longest when room is needed (an attached shell is never taken away; if all 12 are attached the new one is refused as `too_many_sessions`), and `reset-all` ends every old shell and process (`kill` with `all`). `t14_sessions` (8 checks) covers both.
+- Test harness: the terminal open timeout is now 40 s (right after `reset-all` plus fast-forward the app provisions every unlocked level in a queue); `openTerm` rejects on a refused terminal instead of waiting; mistake entries may list `alt` outputs; `verifyMistakes` accepts them. A `t11` check for L15 failed once because that instance's code began with `R`: `s_client` without `-quiet` treats such a line as a command (RENEGOTIATING). The content now says so and the check accepts RENEGOTIATING/KEYUPDATE (corrected, not yet re-run).
+- Verified, not assumed: `ssh -t host /bin/sh` and `bash --norc` skip the L18 trap; a non-interactive `ssh host cmd` does not read the appended `.bashrc` lines (the skeleton file returns early); `bash` drops the effective user unless `-p`; cron really fires (modification time moves within a minute); `man` pages named by levels 17–24 exist in the lab.
+- Run record: `t14_sessions` 8/8, `t11_batch2` 237/238 (the `R` case above), `t12_batch3` 230/230, all on the final batch-3 images. The full `tests/run.sh` (984 passed, 2 failed: the stale t11 expectations) ran just before the session-limit fix; a full run after batch 4 is the definitive one.
+
 ## Morning summary (kept current; read this first)
-- **Done and tested on Linux/Docker:** Milestone A closure, Milestone B batches 1 and 2 (L00–L16). Full `tests/run.sh`: 518/518 after batch 1; `t11_batch2` alone 218/218 after batch 2. A full run with batch 2 included is still to be done.
+- **Done and tested on Linux/Docker:** Milestone A closure, Milestone B batches 1–3 (L00–L24). Full `tests/run.sh` with batches 1–3: 984 passed, 2 failed (stale expectations, corrected); later targeted re-runs: `t14` 8/8, `t11` 237/238, `t12` 230/230.
 - **Committed:** see `git log` (one commit per tested batch).
-- **Next:** batch 3 (L17–L24): diff, a login that logs you out (workbench terminal), two setuid helpers, three cron levels, the pin brute-force service.
+- **Next:** batch 4 (L25–L33): restricted login shell and pager escape, setuid helper, five Git levels with a real server hook, the uppercase shell, and the honest ending.
 - **Unrun/unknown:** everything Windows; offline start; resource stress; browsers other than Chromium.

@@ -46,8 +46,8 @@ export default {
     mistakes: [
       { attempt: 'nc localhost 30001 < /etc/ladder_pass/rung15', error: '(no output)', verify: 'silent',
         meaning: 'The server expects a TLS handshake first. Plain text is not a valid start, so it closes the connection without an answer.' },
-      { attempt: 'openssl s_client -connect localhost:30001 < /etc/ladder_pass/rung15', error: 'DONE',
-        meaning: 'Without -quiet the client prints the handshake report, sends the line, reaches the end of the input and closes the connection at once. DONE appears; the answer usually does not.' },
+      { attempt: 'openssl s_client -connect localhost:30001 < /etc/ladder_pass/rung15', error: 'DONE', alt: ['RENEGOTIATING', 'KEYUPDATE'],
+        meaning: 'Without -quiet the client prints the handshake report, sends the line, reaches the end of the input and closes the connection at once. DONE appears; the answer usually does not. (If your code starts with R or k, the client treats the line as a command instead and prints RENEGOTIATING or KEYUPDATE.)' },
       { attempt: 'openssl s_client -connect localhost -quiet < /etc/ladder_pass/rung15', error: 'Connection refused',
         meaning: 'Without a port, s_client uses its own default (4433), where nothing listens. The error comes from the operating system.' },
     ],

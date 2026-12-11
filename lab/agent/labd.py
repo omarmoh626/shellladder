@@ -101,6 +101,7 @@ class Session:
         self.ended = False
         self.reason = "exit"
         self.created = time.time()
+        self.last_seen = self.created   # last time someone was attached or typed; decides which detached shell is let go first
 
     # PTY output -> ring buffer + attached connection
     def on_readable(self):
@@ -378,6 +379,12 @@ def op_health(req):
 
 
 def op_kill(req):
+    if req.get("all"):
+        # End every shell and every process of this level's accounts (used when progress is reset: the old instance's
+        # shells must not outlive it). Levels that were never provisioned have nothing to end.
+        n = int(req["level"])
+        _end_level_processes(n, "reset")
+        return {"ok": True, "killed": True}
     key = f"L{int(req['level']):02d}:{req.get('role', 'target')}"
     s = sessions.get(key)
     if s:
@@ -410,8 +417,15 @@ async def attach(conn, reader, req):
     created = False
     if s is None:
         if len(sessions) >= MAX_SESSIONS:
-            conn.ctrl({"ok": False, "error": "too_many_sessions"})
-            return
+            # Shells of levels you left keep running (so you can come back to them). At the limit, the one that nobody has
+            # been attached to for longest is ended to make room. A shell somebody is looking at is never taken away.
+            detached = [x for x in sessions.values() if x.conn is None]
+            if not detached:
+                conn.ctrl({"ok": False, "error": "too_many_sessions"})
+                return
+            victim = min(detached, key=lambda x: x.last_seen)
+            log.info("session limit: ending the longest-detached shell %s to make room for L%02d:%s", victim.key, n, role)
+            kill_session(victim, "limit")
         s = spawn(n, role, cols, rows, term)
         sessions[key] = s
         created = True
@@ -422,6 +436,7 @@ async def attach(conn, reader, req):
         s.conn.ctrl({"evicted": True})
         s.conn.close()
     s.conn = conn
+    s.last_seen = time.time()
     conn.ctrl({"ok": True, "created": created, "boot_id": BOOT_ID, "key": key})
     if not created and s.ring:
         conn.send(T_DATA, bytes(s.ring))
@@ -429,12 +444,14 @@ async def attach(conn, reader, req):
     try:
         while True:
             t, payload = await read_frame(reader)
+            s.last_seen = time.time()
             if t == T_DATA:
                 s.write(payload)
             elif t == T_RESIZE and len(payload) == 4:
                 c, r = struct.unpack(">HH", payload)
                 s.resize(c, r)
     finally:
+        s.last_seen = time.time()
         if s.conn is conn:
             s.conn = None  # PTY and shell keep running; only the viewer left
 

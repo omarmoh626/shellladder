@@ -92,6 +92,18 @@ def make_handler(spec, tls_ctx, sem):
                 if len(buf) > MAX_LINE and b"\n" not in buf:
                     return
 
+        def finish_quietly(self, conn):
+            """Close without a TCP reset. A client that streams many tries may still have lines in flight when the
+            right one arrives; closing a socket that holds unread input makes the kernel send a reset, which can
+            throw away the reply we just wrote. So: half-close, read what is still coming (briefly), then close."""
+            try:
+                conn.shutdown(socket.SHUT_WR)
+                conn.settimeout(1.0)
+                while conn.recv(65536):
+                    pass
+            except (OSError, ssl.SSLError):
+                pass
+
         def serve(self, conn):
             if kind in ("password", "key"):
                 for line in self.lines(conn, grace=0.4):
@@ -112,6 +124,7 @@ def make_handler(spec, tls_ctx, sem):
                     parts = line.split()
                     if len(parts) == 2 and parts[0] == spec["expect"] and parts[1] == spec["pin"]:
                         conn.sendall(spec["reply"].encode())
+                        self.finish_quietly(conn)
                         return
                     conn.sendall(spec["refuse"].encode())
 

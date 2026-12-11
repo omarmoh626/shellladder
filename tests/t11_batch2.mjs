@@ -236,10 +236,10 @@ await level(16, async (t) => {
   return code;
 }, { copies: 0 });
 
-console.log('\nLevel 17 is not built yet');
+console.log('\nAfter level 16 the next level is open');
 const st = (await c.get('/state')).json;
-check('after level 16 the next level is unlocked but honestly "not built"', st.pendingNext?.id === 'L17' && st.pendingNext.state === 'not-built');
-check('opening it says not built (409), not a fake shell', (await c.get('/levels/L17')).status === 409);
+check('after level 16 the next level (17) is unlocked and not completed', st.levels.find((l) => l.id === 'L17')?.state === 'available');
+check('opening it works (200), and the level after it is not unlocked yet', (await c.get('/levels/L17')).status === 200 && (await c.get('/levels/L18')).status !== 200);
 
 console.log('\nFresh instances: reset everything twice and solve levels 9-16 again with the same one-line solutions');
 for (let round = 1; round <= 2; round++) {
