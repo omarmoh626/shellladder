@@ -1,7 +1,7 @@
 # STATUS
 
 States: `todo` · `implemented` · `tested-passed` · `tested-failed` · `blocked`.
-Last updated: 2026-12-11, after **Milestone B batch 4** (levels 25–33; Milestone B functionally complete).
+Last updated: 2026-12-11, after **Milestone C1** (Guided/Challenge presentation, study aids, retry, honest record, error explainer, paper cards, review schedule, DB schema v2). Milestone B is complete (levels 25–33 in batch 4).
 
 Where tests ran: Linux 6.18 cloud sandbox (Ubuntu 24.04), Docker Engine 29.9.3 (cgroup v1), Compose v5.7.1, Node 22, Chromium via Playwright. **No Windows machine was available.** Every Windows item is `todo` (unrun).
 Evidence: `docs/evidence/batch4-acceptance-run.log` (full run `tests/run.sh` with batches 1–4: **1237 passed, 2 failed**; the 2 failures are two stale `t12` expectations that still said "level 25 is not built", corrected afterwards; see the batch 4 section), `docs/evidence/batch3-acceptance-run.log` (full run with batches 1–3: 984 passed, 2 failed, both stale `t11` expectations, corrected), `docs/evidence/batch1-acceptance-run.log` (full run, **518 passed, 0 failed**: A closure + batch 1), `docs/evidence/milestone-A-acceptance-run.log` (earlier A-only run, 298 passed), `docs/evidence/preflight-sandbox-linux.txt`.
@@ -11,7 +11,7 @@ Evidence: `docs/evidence/batch4-acceptance-run.log` (full run `tests/run.sh` wit
 |----|------|-------|
 | A | Runtime + thin slice (launcher, 1 real level, validation, persistence, reset, reconnect) | **tested-passed on Linux/Docker**; Windows parts unrun |
 | B | Original progression (levels 1–32 + honest ending L33) | **tested-passed on Linux/Docker**: batches 1 (L01–L08), 2 (L09–L16), 3 (L17–L24) and 4 (L25–L33); Windows parts unrun |
-| C | Learning support (Guided/Challenge, bridges, paper cards, replay, variations, review, backup/restore CLI) | todo |
+| C | Learning support (Guided/Challenge, bridges, paper cards, replay, variations, review, backup/restore CLI) | **in progress**: C1 (modes, study aids, retry, record, error explainer, paper cards, review schedule, DB migration) tested-passed on Linux/Docker. C2 (practice area and bridge exercises), C3 (topic variations), C4 (backup/restore CLI, pipeline demo, full run) todo |
 | D | Practical expansion (E01–E12 + capstone) | todo |
 | E | Final validation (full suite, packaging, Windows/browser smoke) | todo |
 
@@ -131,8 +131,21 @@ Index N = the level you stand in; its code unlocks N+1. L33 is the official endi
 - Full acceptance run `tests/run.sh` with batches 1–4 (`docs/evidence/batch4-acceptance-run.log`, 2026-12-11): **1237 passed, 2 failed, 0 skipped**. Per suite: t01 51, t02 48 (+48 replay), t03 27, t04 26, t06 20, t05 3/8/3, browser smoke (all passed), t10 186, t11 238 (the L15 `RENEGOTIATING` case fixed earlier now passes), t12 228 passed + **2 failed**, t14 8, t13 245. The 2 failures were the two checks in `t12_batch3` that said "level 25 is not built yet": true when written, false now that level 25 exists. They were replaced by "level 25 is unlocked and opens"; that fix has been made but `t12` has not been re-run on its own yet (a targeted re-run is part of the next batch's checks).
 - Not covered by this run: Windows, offline start, resource stress, browsers other than Chromium.
 
+## Milestone C1 (learning layer): what was built, what testing changed
+- **Presentation modes.** Guided and Challenge change only what the page shows (concepts, command list and docs hints are shown or withheld). Hints, solution reveal, validation and progress are identical. Study aids are served on request at `GET /levels/:id/study` (logged as an event), so Challenge mode loses nothing; it only stops the page from showing them first.
+- **Retry with notes closed or open.** A completed level can be retried (`POST /levels/:id/retry`, confirmation required, lab level reset, progress kept). During a retry the debrief is closed, hints and solution reveal are counted separately from the first solve, and the style (`closed-notes` / `open-notes`) is stored. Cancel is available. A retry never edits the first completion.
+- **Honest record.** New `completions` table (kind `first` / `retry`, hints used, solution revealed, self-reported outside help). `GET /record` and a "Your record" table. The page does not say "mastered"; one solve is shown as one solve. Outside help is a checkbox the learner sets for themselves.
+- **Error explainer.** `POST /explain-error` matches pasted terminal text against a curated table (about 38 entries) whose wording was checked against real messages from the lab image. Unknown text gets "I do not recognise this message, so I will not guess". No command is run and nothing is stored. Rendered with `textContent`.
+- **Paper cards.** Reflection card (seven headings plus a level question and a prediction) after the debrief opens, and a generic investigation card. Text only with a copy button: nothing is stored, no editor, no export (SPEC rule 2).
+- **Review schedule.** Optional (days default 1, 3, 7; 0–365, non-decreasing). Computed on request from the first-completion times. A due step is marked done by a retry completion or by "I looked at it again". No notification, no penalty.
+- **DB schema v2.** Migration adds the columns/tables above, backfills existing completed levels as `first`, takes a `pre-migrate-v1` backup first, and rolls back on failure. A database from a newer version is refused before anything touches it.
+- Docs: `docs/LEARNING.md` (new), `docs/TESTING.md` (rows for t10–t16 and the learning browser test).
+- Real defects found by the new tests and fixed: `openDb` set `journal_mode=WAL` before checking `user_version`, so a newer database was modified before being refused (t16); native `append(null)` printed the text "null" in the mission panel (browser test, screenshot); a retry confirmation message was wiped by the reload that followed it; a race between the settings sync and the tools toggle overwrote the review-day inputs; the page asked for the debrief during a retry and logged an expected 403.
+- Run record on the C1 images (own compose project, port 18470, not the full `run.sh`): `t16_migration` **15 passed, 0 failed** (a frozen v1 schema, backup, rollback, newer DB refused untouched); `t15_learning` **132 passed, 0 failed** (about 28 real commands' terminal output fed to the explainer; modes; study aids; retry; record; cards; review; settings validation; reset-all archive); `browser_learning` **30 passed, 0 failed**; `browser_smoke` **36 passed, 0 failed**; `t12_batch3` re-run **230 passed, 0 failed** (this closes the stale-expectation item from batch 4). The live test volume (a v1 database with all levels completed) migrated to v2 on first start: 34 completions backfilled.
+- **Not covered:** a full `tests/run.sh` has not been repeated since C1 (planned at the end of milestone C); Windows; offline start; resource stress; browsers other than Chromium; screen readers.
+
 ## Morning summary (kept current; read this first)
-- **Done and tested on Linux/Docker:** Milestone A closure, Milestone B batches 1–4 (L00–L33). `t13_batch4` 245 passed, 0 failed. Full `tests/run.sh` with batches 1–4: 1237 passed, 2 failed (stale `t12` expectations, corrected, targeted re-run still to do).
-- **Committed:** see `git log` (one commit per tested batch).
-- **Next:** Milestone C (Guided/Challenge presentation, bridges, paper reflection cards, topic variations, review schedule, backup/restore, DB migration test), then Milestone D (E01–E12 and the original capstone).
-- **Unrun/unknown:** everything Windows; offline start; resource stress; browsers other than Chromium.
+- **Done and tested on Linux/Docker:** Milestone A closure, Milestone B batches 1–4 (L00–L33), Milestone C1 (learning layer, see above). Latest numbers: `t13_batch4` 245/0, `t12_batch3` 230/0, `t15_learning` 132/0, `t16_migration` 15/0, `browser_learning` 30/0, `browser_smoke` 36/0. Full `tests/run.sh` with batches 1–4 (before C1): 1237 passed, 2 failed (stale expectations, fixed and re-run: 230/0).
+- **Committed:** see `git log` (one commit per tested batch; C1 is its own commit).
+- **Next:** C2 practice area and bridge exercises (P00–P08), C3 topic-group variations (V01–V06), C4 backup/restore CLI + a full `tests/run.sh`; then Milestone D (E01–E12 and the original capstone).
+- **Unrun/unknown:** everything Windows; offline start; resource stress; browsers other than Chromium; a full `run.sh` since C1.

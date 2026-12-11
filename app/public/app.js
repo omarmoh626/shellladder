@@ -22,6 +22,14 @@ function rich(text) {
   return String(text).split('`').map((part, i) => (i % 2 ? el('code', { text: part }) : part));
 }
 const clear = (n) => { while (n.firstChild) n.removeChild(n.firstChild); return n; };
+function copyButton(label, getText) {
+  const b = el('button', { type: 'button', text: label });
+  b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(getText()); b.textContent = 'Copied'; setTimeout(() => { b.textContent = label; }, 1500); }
+    catch { b.textContent = 'Select the text and copy it by hand'; }
+  });
+  return b;
+}
 
 async function api(path, { method = 'GET', body } = {}) {
   const res = await fetch('/api' + path, {
@@ -49,7 +57,7 @@ function showDialog(title, bodyNodes, actions) {
 
 // ------------------------------------------------------------ state
 let overview = null;
-let settings = { fontSize: 15, termHeight: 'normal' };
+let settings = { fontSize: 15, termHeight: 'normal', mode: 'guided', reviewEnabled: true, reviewDays: [1, 3, 7] };
 let current = null;      // level detail
 let panes = [];          // terminal panes of the open level (first one is the main terminal)
 const pane0 = () => panes[0] || null;
@@ -197,7 +205,7 @@ function renderMission() {
   const o = clear($('objective'));
   const m = clear($('mission'));
   const c = current;
-  o.append(
+  o.append(...[
     el('h2', { id: 'mission-title' }, `Level ${c.number}: ${c.title}`,
       el('span', { class: 'badge', text: `Recreates official ${c.official}` })),
     el('p', {}, rich(c.objective)),
@@ -208,15 +216,12 @@ function renderMission() {
       el('span', {}, el('b', { text: c.context.where }))),
     el('p', { class: 'hint-line', text: c.context.note }),
     c.earned ? el('div', { class: 'earned' }, el('b', { text: c.earned.label }), el('code', { text: c.earned.value }),
-      el('button', { type: 'button', text: 'Copy', onclick: () => navigator.clipboard?.writeText(c.earned.value).catch(() => {}) })) : null);
-  m.append(
-    el('details', { open: true },
-      el('summary', { text: 'Study aids (nothing here gives the answer)' }),
-      el('div', { class: 'grid3' },
-        listBlock('Concepts to think about', c.concepts, false),
-        listBlock('Commands to investigate', c.commands, true),
-        el('div', {}, el('h3', { text: 'Documentation to read' }),
-          el('ul', {}, c.docs.map((d) => el('li', {}, el('code', { text: d.label }), ` — ${d.why}`)))))));
+      el('button', { type: 'button', text: 'Copy', onclick: () => navigator.clipboard?.writeText(c.earned.value).catch(() => {}) })) : null,
+    c.presentation.retrying ? el('div', { class: 'banner info', id: 'retry-banner' },
+      el('span', { text: 'Retry in progress: the explanations stay hidden until you submit the code again. Your earlier record is kept.' }),
+      el('button', { type: 'button', text: 'Cancel the retry', onclick: onCancelRetry })) : null,
+  ].filter(Boolean));   // native append() would print a null as the text "null"
+  m.append(studyBlock(c));
   // hints: only ones already revealed are ever sent by the server
   const hintsList = el('ol', { class: 'hints', id: 'hints-list', 'aria-label': 'Revealed hints' });
   const hintBtn = el('button', { type: 'button', id: 'hint-btn', onclick: onHint });
@@ -228,12 +233,87 @@ function renderMission() {
   const form = el('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); onSubmit(input.value); } },
     input, el('button', { class: 'primary', type: 'submit', text: 'Check code' }));
   m.append(el('h3', { text: 'Submit the code' }), form, el('div', { id: 'submit-result', role: 'status', 'aria-live': 'polite' }));
+  m.append(recordLine(c), explainBlock(), investigationBlock());
   // actions
   m.append(el('h3', { text: 'Lab tools' }), el('div', { class: 'row' },
     el('button', { type: 'button', text: 'Check lab health', onclick: onHealth }),
     el('button', { type: 'button', text: 'Reset this level', onclick: onReset }),
     el('button', { type: 'button', text: 'Show the solution…', onclick: onSolution })));
   renderAfter();
+}
+
+function studyBlock(c) {
+  const grid = el('div', { class: 'grid3', id: 'study-grid' });
+  const fill = (d) => {
+    clear(grid).append(
+      listBlock('Concepts to think about', d.concepts, false),
+      listBlock('Commands to investigate', d.commands, true),
+      el('div', {}, el('h3', { text: 'Documentation to read' }),
+        el('ul', {}, d.docs.map((x) => el('li', {}, el('code', { text: x.label }), ` — ${x.why}`)))));
+  };
+  const hidden = c.presentation.studyHidden;
+  const why = c.presentation.retrying ? 'a retry hides them at first' : 'Challenge mode hides them at first';
+  const box = el('details', { open: true },
+    el('summary', { text: hidden ? `Study aids (hidden: ${why}; open them whenever you want)` : 'Study aids (nothing here gives the answer)' }), grid);
+  if (hidden) {
+    const btn = el('button', { type: 'button', text: 'Show the study aids' });
+    btn.addEventListener('click', async () => {
+      try { fill(await api(`/levels/${c.id}/study`)); btn.remove(); } catch (e) { flash(e.message, 'bad'); }
+    });
+    grid.append(btn);
+  } else fill(c);
+  return box;
+}
+
+function recordLine(c) {
+  const p = c.progress;
+  const bits = [p.completed ? 'solved' : 'not solved yet', `${p.hintsUsed} hint${p.hintsUsed === 1 ? '' : 's'} shown`,
+    p.solutionRevealed ? 'solution was revealed' : 'solution not revealed'];
+  if (p.retries.count) bits.push(`${p.retries.count} retr${p.retries.count === 1 ? 'y' : 'ies'}, ${p.retries.withoutHelp} with no in-app help and no outside help`);
+  const cb = el('input', { type: 'checkbox', id: 'outside-help' });
+  cb.checked = !!p.outsideHelp;
+  cb.addEventListener('change', async () => {
+    try { const r = await api(`/levels/${c.id}/outside-help`, { method: 'POST', body: { value: cb.checked } }); current.progress = r.progress; } catch (e) { flash(e.message, 'bad'); }
+  });
+  return el('div', { class: 'flagline', id: 'record-line' },
+    el('p', { text: `This level so far: ${bits.join(' · ')}.` }),
+    el('label', {}, cb, ' Someone or something outside this app helped me with this attempt (you tell me; I never guess).'));
+}
+
+function explainBlock() {
+  const ta = el('textarea', { class: 'err-in', id: 'err-in', 'aria-label': 'Error text to explain', placeholder: 'Paste the error lines from the terminal', spellcheck: 'false' });
+  const out = el('div', { class: 'explain-out', id: 'err-out', role: 'status', 'aria-live': 'polite' });
+  const run = async () => {
+    clear(out);
+    try {
+      const r = await api('/explain-error', { method: 'POST', body: { text: ta.value } });
+      if (r.unknown) { out.append(el('p', { class: 'result info', text: r.note })); return; }
+      for (const m of r.matches) {
+        out.append(el('div', { class: `item ${m.certainty}` },
+          el('div', { class: 'raw', text: m.line }),
+          el('b', { text: m.title }), el('p', {}, rich(m.explain)),
+          m.checks.length ? el('ul', {}, m.checks.map((x) => el('li', {}, el('code', { text: x })))) : null,
+          m.certainty === 'several' ? el('p', { class: 'flagline', text: 'Several causes print this same text, so I cannot say which one applies to you.' }) : null));
+      }
+      if (r.unmatchedLines) out.append(el('p', { class: 'flagline', text: `${r.unmatchedLines} other line(s) were not recognised.` }));
+      out.append(el('p', { class: 'flagline', text: r.note }));
+    } catch (e) { out.append(el('p', { class: 'result bad', text: e.message })); }
+  };
+  return el('details', { id: 'explain-box' },
+    el('summary', { text: 'Explain this error (optional)' }),
+    el('p', { class: 'hint-line', text: 'Your raw output stays in the terminal. This only looks the message up in a list of known meanings. Nothing you paste here is saved.' }),
+    ta, el('div', { class: 'row' }, el('button', { type: 'button', text: 'Explain', onclick: run })), out);
+}
+
+function investigationBlock() {
+  const pre = el('pre', { class: 'card-copy', id: 'inv-card' });
+  const box = el('details', { id: 'inv-box' }, el('summary', { text: 'Investigation card for paper (optional)' }),
+    el('p', { class: 'hint-line', text: 'Copy it onto paper and fill it in as you work. The page keeps nothing you write.' }), pre,
+    el('div', { class: 'row' }, copyButton('Copy the card', () => pre.textContent)));
+  box.addEventListener('toggle', async () => {
+    if (box.open && !pre.textContent) { try { pre.textContent = (await api('/cards/investigation')).text; } catch (e) { pre.textContent = e.message; } }
+  });
+  return box;
 }
 
 function updateHintBtn(focusLast = false) {
@@ -250,7 +330,7 @@ function updateHintBtn(focusLast = false) {
 
 function renderAfter() {
   const a = $('after'); const c = current;
-  if (!c.progress.completed && !c.progress.solutionRevealed) { a.hidden = true; clear(a); return; }
+  if ((!c.progress.completed && !c.progress.solutionRevealed) || c.presentation.retrying) { a.hidden = true; clear(a); return; }   // a retry keeps the explanations closed
   api(`/levels/${c.id}/debrief`).then(({ debrief: d }) => {
     clear(a); a.hidden = false;
     a.append(el('h2', { id: 'after-title', text: `What Level ${c.number} taught` }), el('p', {}, rich(d.why)));
@@ -260,6 +340,18 @@ function renderAfter() {
     a.append(el('h3', { text: 'Other ways that also work' }), el('ul', {}, d.alternatives.map((t) => el('li', {}, rich(t)))));
     a.append(el('h3', { text: 'Real-world lesson' }), el('p', {}, rich(d.realWorld)), el('p', {}, el('b', { text: 'Defensive angle: ' }), rich(d.defensive)));
     a.append(el('div', { class: 'paper' }, el('b', { text: 'For your paper notes: ' }), rich(d.question)));
+    const card = el('pre', { class: 'card-copy', id: 'reflection-card', text: 'Loading the card…' });
+    a.append(el('h3', { text: 'Reflection card for paper' }), el('p', { class: 'hint-line', text: 'Copy it onto paper and fill in the blanks yourself. The page keeps nothing you write.' }), card,
+      el('div', { class: 'row' }, copyButton('Copy the card', () => card.textContent)));
+    api(`/levels/${c.id}/card`).then((r) => { card.textContent = r.text; }).catch((e) => { card.textContent = e.message; });
+    if (c.progress.completed) {
+      a.append(el('h3', { text: 'Try it again' }),
+        el('p', { text: 'A retry puts this level back to its start and hides the explanations until you finish. What you have already earned stays. Pick how strictly you want to practise:' }),
+        el('div', { class: 'row' },
+          el('button', { type: 'button', id: 'retry-closed', text: 'Retry: closed-notes recall…', onclick: () => onRetry('closed-notes') }),
+          el('button', { type: 'button', id: 'retry-open', text: 'Retry: realistic practice (manuals and notebook allowed)…', onclick: () => onRetry('open-notes') })),
+        el('p', { class: 'hint-line', text: 'Closed-notes is about recall without looking things up; realistic practice is how real work goes. Neither is enforced: you decide what you allow yourself.' }));
+    }
   }).catch(() => { a.hidden = true; });
 }
 
@@ -285,9 +377,53 @@ async function onSubmit(value) {
     if (r.note) box.append(el('div', { class: 'result info', text: r.note }));
     if (r.correct) {
       if (r.next && !r.next.built) box.append(el('div', { class: 'result info', text: `Level ${Number(r.next.id.slice(1))} is now unlocked, but it is not built yet. It arrives in a later milestone.` }));
-      current.progress = r.progress; await refreshOverview(); renderAfter();
+      current.progress = r.progress;
+      if (r.retryCompleted) { await reloadDetail(); flash(r.message, 'ok'); } else renderAfter();
+      await refreshOverview(); loadReview();
     }
   } catch (e) { flash(e.message, 'bad'); }
+}
+
+
+async function reloadDetail() {
+  const id = current.id;
+  current = await api(`/levels/${id}`);
+  renderMission(); renderNav();
+}
+async function onRetry(style) {
+  showDialog('Retry this level?', [
+    el('p', { text: 'The level goes back to its starting state: its files are recreated and its shells and processes end. Your earlier solve, hints and notes-free record are all kept.' }),
+    el('p', { text: 'Concept cards, the debrief and the paper card stay hidden until you submit the code again. Hints and the solution are still there if you want them; using them is recorded without judgement.' }),
+    el('p', { text: style === 'closed-notes' ? 'You chose closed-notes recall: try it without manuals or your notebook.' : 'You chose realistic practice: manuals and your notebook are fine.' })], [
+    { label: 'Not now' },
+    { label: 'Start the retry', primary: true, run: async () => {
+      try {
+        await api(`/levels/${current.id}/retry`, { method: 'POST', body: { confirm: true, style } });
+        await reloadDetail(); panes.forEach((p) => p.connect());
+      } catch (e) { flash(e.message, 'bad'); }
+    } },
+  ]);
+}
+async function onCancelRetry() {
+  try { await api(`/levels/${current.id}/retry`, { method: 'POST', body: { cancel: true } }); await reloadDetail(); } catch (e) { flash(e.message, 'bad'); }
+}
+
+// ------------------------------------------------------------ review suggestions (shown only here, never pushed)
+async function loadReview() {
+  const box = $('review');
+  let r;
+  try { r = await api('/review'); } catch { box.hidden = true; return; }
+  if (!r.enabled || !r.due.length) { box.hidden = true; clear(box); return; }
+  clear(box); box.hidden = false;
+  box.append(el('h2', { id: 'review-title', text: 'Worth another look' }),
+    el('p', { class: 'hint-line', text: 'These levels were solved a while ago. Going back to them is optional. This is a practical reminder, not a measure of anything.' }));
+  for (const d of r.due) {
+    box.append(el('div', { class: 'review-item' },
+      el('span', { text: `Level ${d.number}: ${d.title} (solved ${d.afterDays}+ days ago)` }),
+      el('button', { type: 'button', text: 'Open it', onclick: () => openLevel(d.id) }),
+      el('button', { type: 'button', text: 'I looked at it again', onclick: async () => { await api(`/review/${d.id}/done`, { method: 'POST', body: {} }); loadReview(); } })));
+  }
+  box.append(el('button', { type: 'button', text: 'Hide for now', onclick: () => { box.hidden = true; } }));
 }
 
 const CAT_LABEL = {
@@ -399,6 +535,39 @@ $('font-minus').addEventListener('click', async () => { await saveSettings({ fon
 $('font-plus').addEventListener('click', async () => { await saveSettings({ fontSize: settings.fontSize + 1 }); panes.forEach((p) => p.setFont(settings.fontSize)); });
 $('term-height').addEventListener('change', async (e) => { await saveSettings({ termHeight: e.target.value }); applyHeight(); panes.forEach((p) => p.refit()); });
 
+
+// ------------------------------------------------------------ learning settings and record
+function syncLearningControls() {
+  document.querySelectorAll('input[name=mode]').forEach((r) => { r.checked = r.value === settings.mode; });
+  $('review-enabled').checked = !!settings.reviewEnabled;
+  [1, 2, 3].forEach((i) => { $(`review-d${i}`).value = settings.reviewDays[i - 1]; });
+}
+document.querySelectorAll('input[name=mode]').forEach((r) => r.addEventListener('change', async () => {
+  if (!r.checked) return;
+  await saveSettings({ mode: r.value });
+  if (current) await reloadDetail();      // the terminal and its shell stay as they are
+}));
+$('review-save').addEventListener('click', async () => {
+  try {
+    settings = await api('/settings', { method: 'PUT', body: { reviewEnabled: $('review-enabled').checked, reviewDays: [1, 2, 3].map((i) => Number($(`review-d${i}`).value)) } });
+    syncLearningControls(); $('review-msg').textContent = 'Saved.'; loadReview();
+  } catch (e) { $('review-msg').textContent = e.message; }
+});
+async function loadRecord() {
+  try {
+    const r = await api('/record');
+    $('record-note').textContent = r.note;
+    const t = clear($('record-table'));
+    t.append(el('tr', {}, ['Level', 'Solved', 'Hints', 'Solution', 'Retries (no help)', 'Outside help'].map((h) => el('th', { text: h }))));
+    for (const l of r.levels) {
+      t.append(el('tr', {}, el('td', { text: `${l.number} ${l.title}` }), el('td', { text: l.completed ? 'yes' : 'no' }), el('td', { text: String(l.hintsUsed) }),
+        el('td', { text: l.solutionRevealed ? 'revealed' : '-' }), el('td', { text: `${l.retries.count} (${l.retries.withoutHelp})` }), el('td', { text: l.outsideHelp ? 'self-reported' : '-' })));
+    }
+  } catch (e) { $('record-note').textContent = e.message; }
+}
+$('record-refresh').addEventListener('click', loadRecord);
+$('tools').addEventListener('toggle', () => { if ($('tools').open) loadRecord(); });
+
 // whitespace made visible, never sent anywhere
 $('clip-input').addEventListener('input', (e) => {
   const v = e.target.value; const view = clear($('clip-view'));
@@ -427,6 +596,7 @@ document.querySelector('.skip').addEventListener('click', (e) => { e.preventDefa
     await refreshOverview();
     const first = overview.levels.find((l) => l.state === 'available') || overview.levels[0];
     await openLevel(first.id, { focus: false });
+    syncLearningControls(); loadReview();
   } catch (e) {
     $('mission').append(el('p', { class: 'result bad', text: `Could not load the game: ${e.message}` }));
   }

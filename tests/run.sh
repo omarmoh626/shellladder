@@ -200,6 +200,22 @@ echo; echo "== 10. original progression: batch 4 (levels 25-33), restricted logi
 call POST /reset-all '{"confirm":"RESET ALL PROGRESS"}' >/dev/null; sleep 4
 suite t13_batch4
 
+echo; echo "== 11. learning support (milestone C1): modes, paper cards, explain-this-error, retry, record, review, database migration"
+call POST /reset-all '{"confirm":"RESET ALL PROGRESS"}' >/dev/null; sleep 4
+suite t15_learning
+suite t16_migration
+if [ "${SKIP_BROWSER:-0}" = 1 ]; then SKIPPED+=("browser_learning (SKIP_BROWSER=1)")
+elif ! node -e "require('playwright')" >/dev/null 2>&1; then SKIPPED+=("browser_learning (playwright not installed here)"); echo "  SKIP  playwright not installed"
+else
+  echo "== browser_learning"
+  call POST /reset-all '{"confirm":"RESET ALL PROGRESS"}' >/dev/null; sleep 5
+  out=$(SHOTS=test-results node tests/browser_learning.cjs 2>&1); rc=$?
+  echo "$out"
+  PASS=$((PASS+$(grep -c '^  PASS' <<<"$out"))); q=$(grep -c '^  FAIL' <<<"$out"); FAIL=$((FAIL+q))
+  [ $q -gt 0 ] && FAILED+=("browser_learning: $q failing")
+  [ $rc -ne 0 ] && [ $q -eq 0 ] && { FAIL=$((FAIL+1)); FAILED+=("browser_learning crashed"); }
+fi
+
 echo; echo "=================================================="
 echo "RESULT: $PASS passed, $FAIL failed, ${#SKIPPED[@]} skipped"
 for s in "${SKIPPED[@]:-}"; do [ -n "$s" ] && echo "  skipped: $s"; done

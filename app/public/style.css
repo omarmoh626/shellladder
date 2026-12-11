@@ -99,3 +99,15 @@ table.kv td, table.kv th { border-top: 1px solid #e3e7ee; padding: .35rem .5rem;
 .extra-term .term-bar { margin-bottom: .35rem; }
 .earned { margin: .5rem 0 0; padding: .5rem .75rem; border: 1px solid var(--line); border-radius: 6px; background: #f4f8ff; display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; }
 .earned code { font-size: 1rem; user-select: all; }
+
+/* milestone C */
+fieldset.plain { border: 1px solid var(--line); border-radius: 6px; padding: .5rem .75rem; margin: 0 0 .75rem; }
+fieldset.plain label { display: block; margin: .25rem 0; }
+.card-copy { white-space: pre-wrap; font-family: var(--mono); background: #fffdf5; border: 2px dashed #8892a3; border-radius: 8px; padding: .6rem .75rem; margin: .5rem 0; }
+.explain-out .item { border-left: 4px solid #9db8e6; padding: .25rem .75rem; margin: .5rem 0; }
+.explain-out .item.several { border-left-color: #e6bf84; }
+.explain-out .raw { font-family: var(--mono); color: var(--muted); }
+textarea.err-in { width: 100%; min-height: 4.5rem; font-family: var(--mono); }
+.review-item { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .35rem 0; }
+.flagline { color: var(--muted); font-size: .9rem; }
+input[type=number] { width: 5rem; }

@@ -13,6 +13,7 @@ import { loadMaster, newSessionValue, validSessionValue } from './secrets.js';
 import { Game } from './game.js';
 import { BY_ID, LEVELS, ROADMAP_NOTE, levelNumber } from './content/index.js';
 import { call, attach, LabUnavailable } from './labclient.js';
+import { explainError, buildCard, INVESTIGATION_CARD } from './learn.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -124,15 +125,28 @@ api.get('/state', (_req, res) => {
 api.get('/levels/:id', (req, res) => {
   const L = levelOr404(req, res); if (!L) return;
   const c = L.content;
+  const mode = game.settings().mode;
+  const retrying = game.isRetrying(c.id);
+  // Challenge mode and a retry change what is shown at first, nothing else. The study aids stay one request away.
+  const studyHidden = mode === 'challenge' || retrying;
   res.json({
     id: c.id, number: c.number, kind: c.kind, official: c.official, title: c.title, objective: c.objective,
-    context: c.context, commands: c.commands, concepts: c.concepts, docs: c.docs,
+    context: c.context,
+    commands: studyHidden ? null : c.commands, concepts: studyHidden ? null : c.concepts, docs: studyHidden ? null : c.docs,
+    presentation: { mode, retrying, studyHidden },
     hints: game.revealedHints(c.id), hintTotal: c.hints.length,
     progress: game.progressView(c.id),
     terminals: c.terminals || [{ role: 'target', label: `Target: ${c.context.user}@${c.context.host}` }],
     // Only the password of the account you are standing in, which you earned by finishing the previous level.
     earned: c.earned ? { label: c.earned.label, value: game.passwordOf(c.number) } : null,
   });
+});
+
+// Study aids on request (Challenge mode and retries do not show them by themselves).
+api.get('/levels/:id/study', (req, res) => {
+  const L = levelOr404(req, res); if (!L) return;
+  game.event(L.id, 'study');
+  res.json({ commands: L.content.commands, concepts: L.content.concepts, docs: L.content.docs });
 });
 
 api.post('/levels/:id/submit', (req, res) => {
@@ -146,8 +160,9 @@ api.post('/levels/:id/submit', (req, res) => {
     correct: r.correct,
     trimmed: r.trimmed,
     newlyCompleted: r.newlyCompleted,
+    retryCompleted: r.retryCompleted,
     message: r.correct
-      ? `Correct. Level ${L.n} is complete.`
+      ? (r.retryCompleted ? `Correct. The retry of level ${L.n} is recorded. The explanations are back.` : `Correct. Level ${L.n} is complete.`)
       : 'That is not the code for this level. Compare it with the file again. Nothing is lost.',
     note: r.trimmed ? 'I removed spaces or line breaks around what you pasted before checking it. The terminal never changes what you type.' : null,
     next: r.correct ? { id: nextId, built: BY_ID.has(nextId) } : null,
@@ -221,6 +236,63 @@ api.get('/levels/:id/health', async (req, res) => {
   else if (checks.some((c) => c.status === 'changed')) verdict = 'learner_modified';
   else if (checks.some((c) => c.status === 'unknown')) verdict = 'unknown';
   res.json({ verdict, checks, sessions: labReply?.sessions ?? [], userProcesses: labReply?.user_processes ?? null });
+});
+
+// Paper card for after a level. It is text to copy; the app stores nothing the learner writes on it.
+api.get('/levels/:id/card', (req, res) => {
+  const L = levelOr404(req, res); if (!L) return;
+  if (!game.debriefAvailable(L.id)) return res.status(403).json({ error: 'not_yet', message: 'The card is offered after you complete the level or reveal the solution.' });
+  res.json({ text: buildCard(L.content) });
+});
+api.get('/cards/investigation', (_req, res) => res.json({ text: INVESTIGATION_CARD.join('\n') }));
+
+// Self-reported only. The app never infers it.
+api.post('/levels/:id/outside-help', (req, res) => {
+  const L = levelOr404(req, res); if (!L) return;
+  if (typeof req.body?.value !== 'boolean') return res.status(400).json({ error: 'bad_value' });
+  game.setOutsideHelp(L.id, req.body.value);
+  res.json({ progress: game.progressView(L.id) });
+});
+
+// Retry with the explanations hidden. Resets the level's files, keeps every earlier record.
+api.post('/levels/:id/retry', async (req, res, next) => {
+  try {
+    const L = levelOr404(req, res); if (!L) return;
+    if (req.body?.cancel === true) { game.cancelRetry(L.id); return res.json({ ok: true, progress: game.progressView(L.id) }); }
+    if (req.body?.confirm !== true) return res.status(400).json({ error: 'confirm_required' });
+    const style = ['closed-notes', 'open-notes'].includes(req.body?.style) ? req.body.style : null;
+    if (!game.row(L.id)?.completed_at) return res.status(409).json({ error: 'not_completed', message: 'Finish the level once before a retry.' });
+    await withLabLock(() => call('reset', { level: L.n, instance: game.fingerprint(L.n), secrets: game.secretsFor(L.n) }));
+    game.noteReset(L.id);
+    game.startRetry(L.id, style);
+    res.json({ ok: true, progress: game.progressView(L.id), progressKept: true });
+  } catch (e) { next(e); }
+});
+
+// Review suggestions: computed on request, only ever shown in the page.
+api.get('/review', (_req, res) => res.json(game.reviewView()));
+api.post('/review/:id/done', (req, res) => {
+  const id = req.params.id;
+  if (levelNumber(id) === null || !BY_ID.has(id)) return res.status(404).json({ error: 'unknown_level' });
+  const style = ['closed-notes', 'open-notes'].includes(req.body?.style) ? req.body.style : null;
+  game.markReviewed(id, style);
+  res.json(game.reviewView());
+});
+
+// Curated explanations for known messages. The text is looked at and then dropped: nothing is stored or logged.
+api.post('/explain-error', (req, res) => {
+  const text = req.body?.text;
+  if (typeof text !== 'string' || !text.trim()) return res.status(400).json({ error: 'empty', message: 'Paste the error lines first.' });
+  if (text.length > 4000) return res.status(400).json({ error: 'too_long', message: 'Paste only the error lines (up to 4000 characters).' });
+  res.json(explainError(text));
+});
+
+// What happened, level by level. A record of events, not a measure of understanding.
+api.get('/record', (_req, res) => {
+  res.json({
+    note: 'This lists what happened: solves, hints, solution reveals, retries and the outside-help flag you set yourself. It does not measure what you understand.',
+    levels: LEVELS.map((l) => ({ id: l.id, number: l.number, title: l.title, ...game.progressView(l.id) })).filter((l) => l.completed || l.hintsUsed || l.solutionRevealed || l.retries.count),
+  });
 });
 
 api.post('/reset-all', async (req, res, next) => {

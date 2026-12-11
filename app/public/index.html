@@ -21,6 +21,8 @@
     <nav id="level-nav" aria-label="Levels" class="nav"></nav>
 
     <main class="main">
+      <section id="review" class="card" hidden aria-labelledby="review-title"></section>
+
       <section id="objective" class="card" aria-labelledby="mission-title"></section>
 
       <section class="card term-card" aria-labelledby="term-title">
@@ -60,6 +62,26 @@
             <p>Paste or type here to see hidden whitespace. Nothing here is sent anywhere.</p>
             <input id="clip-input" type="text" autocomplete="off" spellcheck="false" aria-label="Clipboard test field">
             <pre id="clip-view" class="clip-view" aria-live="polite"></pre>
+          </div>
+          <div>
+            <h3>How the game is presented</h3>
+            <fieldset class="plain">
+              <legend>Mode (changes what is shown first, never the puzzle)</legend>
+              <label><input type="radio" name="mode" value="guided"> Guided: study aids are shown, hints are one click away</label>
+              <label><input type="radio" name="mode" value="challenge"> Challenge: only the objective is shown; study aids, hints and the solution stay available on request</label>
+            </fieldset>
+            <h3>Review suggestions</h3>
+            <p>When you open the app, solved levels can be offered back to you a few days later. Nothing is sent anywhere: the list is only shown on this page.</p>
+            <label><input type="checkbox" id="review-enabled"> Suggest levels to look at again</label>
+            <p class="row">After <input id="review-d1" type="number" min="0" max="365" aria-label="First review after this many days"> , <input id="review-d2" type="number" min="0" max="365" aria-label="Second review after this many days"> and <input id="review-d3" type="number" min="0" max="365" aria-label="Third review after this many days"> days
+              <button type="button" id="review-save">Save</button></p>
+            <p id="review-msg" role="status"></p>
+          </div>
+          <div>
+            <h3>Your record</h3>
+            <p id="record-note"></p>
+            <table class="kv" id="record-table"></table>
+            <button type="button" id="record-refresh">Refresh</button>
           </div>
           <div>
             <h3>Reset all progress</h3>

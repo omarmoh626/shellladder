@@ -24,6 +24,11 @@ Behind a TLS-inspecting proxy: `EXTRA_CA_FILE=/path/ca.crt BUILD_ARGS="--build-a
 | Section 3 | restarts, rebuild, shutdown timing | persistence of credentials and progress |
 | Section 4 | `reset-all` while sampling `/proc` as another UID | no secret in argv/environ/ps; fresh instance; backup + archive; replay of `t02` |
 | `browser_smoke.cjs` | Chromium via Playwright | page flows, terminal size controls, copy, whitespace viewer, app restart → reconnect |
+| `t10_batch1` … `t13_batch4` | real PTY from each level's own user (and real ssh, cron, TLS, Git, setuid, restricted shells) | every level solved through its intended mechanic, alternatives, documented mistakes run for real, no future code readable, two fresh-instance replays |
+| `t14_sessions` | PTY | shell limit: the shell unused longest makes room; attached shells stay; `reset-all` ends old shells |
+| `t15_learning` | API + PTY | Guided/Challenge shape only the presentation; paper cards; "Explain this error" against real command output; retry with explanations hidden; honest record; review schedule |
+| `t16_migration` | throw-away databases under /tmp | a version-1 database is migrated after a backup, a failed migration rolls back, a newer database is refused untouched |
+| `browser_learning.cjs` | Chromium via Playwright | the same features in the page, including that pasted markup stays text |
 
 Tests check outcomes (what a shell prints, what a file's mode is, what an HTTP status is), not how the code is written.
 

@@ -2,6 +2,7 @@
 import { derive, safeEqual } from './secrets.js';
 import { BY_ID, LEVELS, levelId, levelNumber } from './content/index.js';
 import { backupDb } from './db.js';
+import { computeReview, DAY } from './learn.js';
 
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -61,6 +62,8 @@ export class Game {
   }
   progressView(id) {
     const r = this.row(id);
+    const retry = this.retryOf(r);
+    const c = this.db.prepare("SELECT kind, hints_used, solution_revealed, outside_help FROM completions WHERE level_id=? AND kind='retry'").all(id);
     return {
       state: this.levelState(id),
       completed: !!r?.completed_at,
@@ -68,8 +71,17 @@ export class Game {
       hintsUsed: r?.hints_used ?? 0,
       solutionRevealed: !!r?.solution_revealed_at,
       attempts: r?.attempts ?? 0,
+      outsideHelp: !!r?.outside_help,
+      retry,
+      retries: { count: c.length, withoutHelp: c.filter((x) => !x.hints_used && !x.solution_revealed && !x.outside_help).length },
     };
   }
+  /** The retry in progress, if any: explanations hidden, its own hint counter. */
+  retryOf(r) {
+    if (!r?.retry_started_at) return { active: false };
+    return { active: true, since: r.retry_started_at, hintsUsed: r.retry_hints, solutionRevealed: !!r.retry_solution };
+  }
+  isRetrying(id) { return !!this.row(id)?.retry_started_at; }
   overview() {
     const out = LEVELS.map((l) => ({
       id: l.id, number: l.number, title: l.title, official: l.official, kind: l.kind, ...this.progressView(l.id),
@@ -88,37 +100,51 @@ export class Game {
     const r = this.ensureRow(id);
     this.db.prepare('UPDATE progress SET attempts=attempts+1 WHERE level_id=?').run(id);
     const ok = safeEqual(trimmedValue, this.flagFor(n));
-    let newlyCompleted = false;
+    let newlyCompleted = false; let retryCompleted = false;
     if (ok) {
-      if (!r.completed_at) {
+      const fresh = this.row(id);
+      if (!fresh.completed_at) {
         this.db.prepare('UPDATE progress SET completed_at=? WHERE level_id=?').run(now(), id);
         newlyCompleted = true;
         this.event(id, 'complete');
+        this.addCompletion(id, 'first', fresh.instance, fresh.hints_used, !!fresh.solution_revealed_at, fresh.outside_help);
+      } else if (fresh.retry_started_at) {
+        // A retry finished: record what help it used. The earlier completion and its record stay as they were.
+        retryCompleted = true;
+        this.addCompletion(id, 'retry', fresh.instance, fresh.retry_hints, !!fresh.retry_solution, fresh.outside_help, fresh.retry_style);
+        this.db.prepare('UPDATE progress SET retry_started_at=NULL, retry_hints=0, retry_solution=0, retry_style=NULL WHERE level_id=?').run(id);
+        this.event(id, 'retry_complete');
+        this.markReviewed(id, fresh.retry_style || 'retry');
       }
       this.ensureRow(levelId(n + 1));
     } else {
       this.event(id, 'submit_wrong'); // never logs what was typed
     }
-    return { correct: ok, trimmed, newlyCompleted };
+    return { correct: ok, trimmed, newlyCompleted, retryCompleted };
   }
 
   revealHint(id) {
     const r = this.ensureRow(id);
     const content = BY_ID.get(id);
-    if (r.hints_used >= content.hints.length) return { index: r.hints_used, text: null, done: true };
-    const idx = r.hints_used + 1;
-    this.db.prepare('UPDATE progress SET hints_used=? WHERE level_id=?').run(idx, id);
+    const retrying = !!r.retry_started_at;
+    const used = retrying ? r.retry_hints : r.hints_used;
+    if (used >= content.hints.length) return { index: used, text: null, done: true };
+    const idx = used + 1;
+    if (retrying) this.db.prepare('UPDATE progress SET retry_hints=? WHERE level_id=?').run(idx, id);
+    else this.db.prepare('UPDATE progress SET hints_used=? WHERE level_id=?').run(idx, id);
     this.event(id, 'hint', String(idx));
     return { index: idx, text: content.hints[idx - 1], done: idx >= content.hints.length };
   }
   revealedHints(id) {
     const r = this.row(id);
     const content = BY_ID.get(id);
-    return content.hints.slice(0, r?.hints_used ?? 0);
+    return content.hints.slice(0, (r?.retry_started_at ? r.retry_hints : r?.hints_used) ?? 0);
   }
   revealSolution(id) {
     const r = this.ensureRow(id);
-    if (!r.solution_revealed_at) {
+    if (r.retry_started_at) {
+      if (!r.retry_solution) { this.db.prepare('UPDATE progress SET retry_solution=1 WHERE level_id=?').run(id); this.event(id, 'solution_retry'); }
+    } else if (!r.solution_revealed_at) {
       this.db.prepare('UPDATE progress SET solution_revealed_at=? WHERE level_id=?').run(now(), id);
       this.event(id, 'solution');
     }
@@ -126,7 +152,62 @@ export class Game {
   }
   debriefAvailable(id) {
     const r = this.row(id);
+    if (r?.retry_started_at) return false;       // explanations stay hidden until the retry is finished or cancelled
     return !!(r?.completed_at || r?.solution_revealed_at);
+  }
+
+  // ---- honest record keeping (milestone C)
+  addCompletion(id, kind, instance, hints, solution, outside, style = null) {
+    this.db.prepare('INSERT INTO completions(level_id,kind,instance,ts,hints_used,solution_revealed,outside_help,style) VALUES(?,?,?,?,?,?,?,?)')
+      .run(id, kind, instance, now(), hints, solution ? 1 : 0, outside ? 1 : 0, style);
+  }
+  /** Self-reported: the learner says whether someone or something outside the app helped. Never inferred. */
+  setOutsideHelp(id, value) {
+    this.ensureRow(id);
+    this.db.prepare('UPDATE progress SET outside_help=? WHERE level_id=?').run(value ? 1 : 0, id);
+    const last = this.isRetrying(id) ? null : this.db.prepare('SELECT id FROM completions WHERE level_id=? ORDER BY id DESC LIMIT 1').get(id);
+    if (last) this.db.prepare('UPDATE completions SET outside_help=? WHERE id=?').run(value ? 1 : 0, last.id);
+    this.event(id, 'outside_help', value ? '1' : '0');
+  }
+  /** Start a retry with explanations hidden. The caller resets the level in the lab first. */
+  startRetry(id, style) {
+    const r = this.row(id);
+    if (!r?.completed_at) throw Object.assign(new Error('Finish the level once before a retry.'), { code: 'not_completed' });
+    this.db.prepare('UPDATE progress SET retry_started_at=?, retry_hints=0, retry_solution=0, retry_style=?, outside_help=0 WHERE level_id=?').run(now(), style || null, id);
+    this.event(id, 'retry_start', style || null);
+  }
+  cancelRetry(id) {
+    this.db.prepare('UPDATE progress SET retry_started_at=NULL, retry_hints=0, retry_solution=0, retry_style=NULL WHERE level_id=?').run(id);
+    this.event(id, 'retry_cancel');
+  }
+
+  // ---- review suggestions: computed when asked, never pushed anywhere
+  reviewView(at = now()) {
+    const s = this.settings();
+    const firsts = this.db.prepare("SELECT level_id, MIN(ts) AS ts FROM completions WHERE kind='first' GROUP BY level_id").all();
+    const done = this.db.prepare('SELECT level_id, step FROM reviews').all();
+    const v = computeReview({ firsts, done, days: s.reviewDays, now: at, enabled: s.reviewEnabled });
+    const title = (id) => BY_ID.get(id)?.title ?? id;
+    const num = (id) => levelNumber(id);
+    return {
+      ...v,
+      due: v.due.map((d) => ({ ...d, title: title(d.id), number: num(d.id) })),
+      upcoming: v.upcoming.slice(0, 5).map((d) => ({ ...d, title: title(d.id), number: num(d.id) })),
+    };
+  }
+  /** The learner looked at this level again (closed-notes recall or open-notes practice). Marks every step that is due. */
+  markReviewed(id, style, at = now()) {
+    const s = this.settings();
+    const first = this.db.prepare("SELECT MIN(ts) AS ts FROM completions WHERE level_id=? AND kind='first'").get(id)?.ts;
+    if (!first) return 0;
+    let n = 0;
+    s.reviewDays.forEach((d, step) => {
+      if (first + d * DAY > at) return;
+      const r = this.db.prepare('INSERT OR IGNORE INTO reviews(level_id,step,done_at,style) VALUES(?,?,?,?)').run(id, step, at, style || null);
+      n += Number(r.changes);
+    });
+    if (n) this.event(id, 'review_done', style || null);
+    return n;
   }
 
   noteReset(id) { this.event(id, 'reset_level'); }
@@ -136,11 +217,13 @@ export class Game {
     const backup = backupDb(this.db, 'pre-reset-all');
     const rows = this.db.prepare('SELECT * FROM progress').all();
     const events = this.db.prepare('SELECT * FROM events').all();
+    const completions = this.db.prepare('SELECT * FROM completions').all();
+    const reviews = this.db.prepare('SELECT * FROM reviews').all();
     this.db.exec('BEGIN');
     try {
       this.db.prepare('INSERT INTO archive(archived_at,reason,data) VALUES(?,?,?)')
-        .run(now(), 'reset-all', JSON.stringify({ progress: rows, events }));
-      this.db.exec('DELETE FROM progress');
+        .run(now(), 'reset-all', JSON.stringify({ progress: rows, events, completions, reviews }));
+      this.db.exec('DELETE FROM progress; DELETE FROM completions; DELETE FROM reviews');
       this.setState('epoch', this.epoch() + 1);
       this.db.exec('COMMIT');
     } catch (e) { this.db.exec('ROLLBACK'); throw e; }
@@ -152,7 +235,12 @@ export class Game {
   // ---- settings
   settings() {
     const get = (k, d) => this.q.getSetting.get(k)?.value ?? d;
-    return { fontSize: Number(get('fontSize', '15')), termHeight: get('termHeight', 'normal') };
+    return {
+      fontSize: Number(get('fontSize', '15')), termHeight: get('termHeight', 'normal'),
+      mode: get('mode', 'guided'),
+      reviewEnabled: get('reviewEnabled', '1') === '1',
+      reviewDays: get('reviewDays', '1,3,7').split(',').map(Number),
+    };
   }
   saveSettings(patch) {
     if (patch.fontSize !== undefined) {
@@ -163,6 +251,20 @@ export class Game {
     if (patch.termHeight !== undefined) {
       if (!['tiny', 'compact', 'normal', 'tall'].includes(patch.termHeight)) throw new Error('bad termHeight');
       this.q.setSetting.run('termHeight', patch.termHeight);
+    }
+    if (patch.mode !== undefined) {
+      if (!['guided', 'challenge'].includes(patch.mode)) throw new Error('mode must be guided or challenge');
+      this.q.setSetting.run('mode', patch.mode);
+    }
+    if (patch.reviewEnabled !== undefined) {
+      if (typeof patch.reviewEnabled !== 'boolean') throw new Error('reviewEnabled must be true or false');
+      this.q.setSetting.run('reviewEnabled', patch.reviewEnabled ? '1' : '0');
+    }
+    if (patch.reviewDays !== undefined) {
+      const d = patch.reviewDays;
+      if (!Array.isArray(d) || d.length !== 3 || !d.every((x) => Number.isInteger(x) && x >= 0 && x <= 365)
+          || !(d[0] <= d[1] && d[1] <= d[2])) throw new Error('reviewDays must be three whole numbers of days (0 to 365), not decreasing');
+      this.q.setSetting.run('reviewDays', d.join(','));
     }
     return this.settings();
   }
