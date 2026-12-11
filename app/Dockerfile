@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 # ShellLadder app: web UI, API, terminal bridge. No Docker access, no lab filesystem access.
 FROM node:22-bookworm-slim
 ENV NODE_ENV=production

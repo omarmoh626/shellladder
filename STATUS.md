@@ -4,7 +4,7 @@ States: `todo` · `implemented` · `tested-passed` · `tested-failed` · `blocke
 Last updated: 2026-12-11, end of **Milestone A**.
 
 Where tests ran: Linux 6.18 cloud sandbox (Ubuntu 24.04), Docker Engine 29.9.3 (cgroup v1), Compose v5.7.1, Node 22, Chromium via Playwright. **No Windows machine was available.** Every Windows item is `todo` (unrun).
-Evidence: `docs/evidence/milestone-A-acceptance-run.log` (full run, 298 checks), `docs/evidence/preflight-sandbox-linux.txt`.
+Evidence: `docs/evidence/milestone-A-acceptance-run.log` (full run, 298 checks passed, 0 failed; re-run after the final Dockerfile, start.bat and browser-check changes), `docs/evidence/preflight-sandbox-linux.txt`.
 
 ## Milestones
 | ID | Name | State |
@@ -31,7 +31,8 @@ Index N = the level you stand in; its code unlocks N+1. L33 is the official endi
 |------|-------|------|
 | Sandbox preflight (`scripts/preflight.sh`) | tested-passed | `docs/evidence/preflight-sandbox-linux.txt` |
 | Windows preflight `scripts/preflight.ps1` | todo (unrun) | written, never executed |
-| Windows launchers `scripts/*.bat` | todo (unrun) | CRLF verified with `file`; never executed |
+| Windows launchers `scripts/*.bat` | todo (unrun) | CRLF verified with `file`; never executed. `start.bat` builds only when an image is missing |
+| Offline start (SPEC §2: play with no internet after first build) | todo (untested) | `start.bat` no longer forces a build and `app/Dockerfile` no longer needs a remote BuildKit frontend, but no start was ever tried with the network cut |
 | Official page check (index, 0, 0→1, 34) | tested-passed | recorded in `LEVEL_MAPPING.md`. Needed `overthewire.org` allowed in the session network |
 | Compose stack builds and runs | tested-passed | clean `down -v` → build → up in every run |
 | Lab agent: fixed ops, PTY mux, token + socket perms | tested-passed | `run.sh` section 1, `t02`, `t03` |
@@ -39,7 +40,7 @@ Index N = the level you stand in; its code unlocks N+1. L33 is the official endi
 | SQLite progress, instances, event log, migration backup | tested-passed (partly) | progress/instances/reset-all/backup file/archive row tested. **Migration path with an older schema not tested** (only v1 exists) |
 | Web UI | tested-passed (Chromium only) | `browser_smoke.cjs`, 24 checks |
 | Host/Origin/cookie/CSRF/CSP protections | tested-passed | `t01_web_security` (51 checks incl. forged Host/Origin over HTTP and WS) |
-| Reconnect to running session | tested-passed | `t03` (same `$$`, scrollback replay, background job survives, eviction) and browser (app container restarted: banner, auto-reconnect, same shell) |
+| Reconnect to running session | tested-passed | `t03` (same `$$`, scrollback replay, background job survives, eviction) and browser (app container restarted: browser observed the Disconnected status and banner via a MutationObserver, then auto-reconnect, same shell) |
 | Lab restart / app restart / rebuild keep credentials + progress | tested-passed | `run.sh` section 3: snapshots A=B=C=D identical |
 | Level reset scope | tested-passed | `t04`: readme/owner/mode restored, learner files and processes gone, `/work` and progress kept, same credential |
 | Health check: infra vs expected restriction vs learner change | tested-passed | `t04`, `t05` (lab stopped → `infrastructure_problem`, 503 on reset, recovers by itself) |

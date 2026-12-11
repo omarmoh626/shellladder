@@ -1,5 +1,5 @@
 @echo off
-rem ShellLadder: build (first run only takes a few minutes), start, and open the page. Safe to run again.
+rem ShellLadder: start (builds only on first run) and open the page. Safe to run again.
 setlocal
 cd /d "%~dp0\.."
 echo.
@@ -15,7 +15,12 @@ if errorlevel 1 (
 if not exist .env copy /y .env.example .env >nul
 set "PORT=8470"
 for /f "tokens=2 delims==" %%p in ('findstr /b "LADDER_PORT=" .env') do set "PORT=%%p"
-docker compose up -d --build
+rem Build only when an image is missing, so normal starts work offline. scripts\repair.bat forces a rebuild.
+set "BUILD="
+docker image inspect shellladder-app:dev >nul 2>&1 || set "BUILD=--build"
+docker image inspect shellladder-lab:dev >nul 2>&1 || set "BUILD=--build"
+if defined BUILD echo First run: building images. This needs internet and takes a few minutes.
+docker compose up -d %BUILD%
 if errorlevel 1 (
   echo.
   echo Build or start failed. Read the red lines above, then see docs\TROUBLESHOOTING.md

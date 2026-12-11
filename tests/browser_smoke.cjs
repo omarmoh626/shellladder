@@ -101,10 +101,21 @@ const check = (n, c, d = '') => { c ? (pass++, console.log('  PASS  ' + n)) : (f
   // reconnect: restart only the app container
   await page.click('#terminal-host'); await page.keyboard.type('export BMARK=alive; echo "bpid=$$"\n'); await waitRows(/bpid=\d+/);
   const pid1 = (await rows()).match(/bpid=(\d+)\s*\n/)?.[1];
+  await page.evaluate(() => {
+    window.__saw = { disconnected: false, banner: '' };
+    const note = () => {
+      if (/Disconnected/.test(document.getElementById('term-status').textContent)) window.__saw.disconnected = true;
+      const b = document.getElementById('term-banner');
+      if (!b.hidden && /Disconnected/.test(b.textContent) && b.querySelector('button')) window.__saw.banner = b.textContent;
+    };
+    const opts = { childList: true, characterData: true, subtree: true, attributes: true };
+    new MutationObserver(note).observe(document.getElementById('term-status'), opts);
+    new MutationObserver(note).observe(document.getElementById('term-banner'), opts);
+  });
   execSync('docker compose -f docker-compose.yml -f docker-compose.test.yml restart app', { stdio: 'ignore', env: process.env, timeout: 90000 });
-  await page.waitForFunction(() => /Disconnected|Retrying|Not connected|Connecting/.test(document.getElementById('term-status').textContent + document.getElementById('term-banner').textContent), null, { timeout: 30000 }).catch(() => {});
-  check('browser noticed the disconnect and showed a reconnect state', true);
   await page.waitForFunction(() => document.getElementById('term-status').textContent === 'Connected', null, { timeout: 90000 });
+  const saw = await page.evaluate(() => window.__saw);
+  check('browser showed Disconnected status and a banner with a reconnect button while the app was down', saw.disconnected && saw.banner.includes('Your shell keeps running'), JSON.stringify(saw));
   check('browser reconnects by itself when the app returns', true);
   await page.waitForFunction(() => /Reconnected to your running shell/.test(document.querySelector('.xterm-rows').innerText.replace(/\s+/g, ' ')), null, { timeout: 10000 });
   check('page says it reattached to the running shell', true);

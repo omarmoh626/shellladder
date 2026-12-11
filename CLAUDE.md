@@ -31,3 +31,17 @@ Project name: **ShellLadder**. Inspired by OverTheWire Bandit. Not affiliated wi
 - Verify official Bandit pages only in small batches right before implementing those levels; log differences in `LEVEL_MAPPING.md`.
 - Write `.bat` files with CRLF. Keep `.gitattributes` forcing LF for everything else.
 - Tests check outcomes through the real stack (real PTY via WebSocket, real Docker), not implementation details.
+
+## Dev sandbox notes (cloud session; read before Milestone B so you do not re-debug these)
+- `dockerd` is not running at session start. Start it by hand: `nohup dockerd >/tmp/dockerd.log 2>&1 &` then wait for `docker info`. Stop it when finished.
+- The sandbox proxy re-signs TLS and the daemon injects `HTTPS_PROXY=127.0.0.1:...` into builds. A plain `docker compose build` fails at `npm ci`. Use the CA overlay and empty proxy args:
+  `EXTRA_CA_FILE=/root/.ccr/ca-bundle.crt docker compose -f docker-compose.yml -f docker-compose.build-ca.yml build --build-arg HTTPS_PROXY= --build-arg https_proxy=`
+  (`apt-get` works because it uses plain HTTP.) On a normal network none of this is needed.
+- Full acceptance run (own compose project `shellladder-test`, port 18470, never touches real progress, ~6 min):
+  `EXTRA_CA_FILE=/root/.ccr/ca-bundle.crt BUILD_ARGS="--build-arg HTTPS_PROXY= --build-arg https_proxy=" tests/run.sh`
+  Run it in the background and poll the log; do not `sleep` in the foreground.
+- Do not edit `tests/` while a run is in progress (they are bind-mounted live). `app/` and `lab/` are read at build time only.
+- `overthewire.org` was blocked at first; the user approved adding it to the Default environment allowlist (persists for their future sessions). Level pages are fetched with `curl` and read as text; do not copy their prose.
+- `python3-minimal` lacks `asyncio`; the lab image uses `python3`. `man -P cat <cmd>` is the way to test man pages non-interactively.
+- Terminal test pitfalls: bash aborts a `;` list after Ctrl+C, `rm` on a 0640 file prompts (use `rm -f`), `exit` returns the last command's status, pty output uses `\r\n`.
+- Adding a level: add `lab/agent/levels/lNN.py` (provision/scope/checks) + register in `levels/__init__.py`; add `app/src/content/LNN.js` + register in `content/index.js`; extend `tests/`. Level files in the lab must live under the level's home; use `ctx.write_file` (O_NOFOLLOW safe).

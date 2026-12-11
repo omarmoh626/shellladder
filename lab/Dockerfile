@@ -22,7 +22,7 @@ RUN rm -f /etc/dpkg/dpkg.cfg.d/excludes \
 
 COPY create_users.sh /tmp/create_users.sh
 # Fixed IDs: 11000+N for learners. 11900 is reserved for the app container (no lab user shares it).
-RUN sh /tmp/create_users.sh && rm /tmp/create_users.sh \
+RUN sed -i 's/\r$//' /tmp/create_users.sh && sh /tmp/create_users.sh && rm /tmp/create_users.sh \
     && mkdir -p /etc/ladder_pass /var/lib/ladder /work /run/ladder /opt/ladder-selftest \
     && chmod 755 /etc/ladder_pass /work && chmod 700 /var/lib/ladder
 
