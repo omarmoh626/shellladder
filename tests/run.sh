@@ -231,6 +231,20 @@ else
   [ $rc -ne 0 ] && [ $q -eq 0 ] && { FAIL=$((FAIL+1)); FAILED+=("browser_missions crashed"); }
 fi
 
+echo; echo "== 13. variations (milestone C3): V01-V06, three data sets each, real ssh key login, real cron, real setuid, real git"
+call POST /reset-all '{"confirm":"RESET ALL PROGRESS"}' >/dev/null; sleep 4
+suite t18_variations
+if [ "${SKIP_BROWSER:-0}" = 1 ]; then SKIPPED+=("browser_variations (SKIP_BROWSER=1)")
+elif ! node -e "require('playwright')" >/dev/null 2>&1; then SKIPPED+=("browser_variations (playwright not installed here)")
+else
+  echo "== browser_variations (runs on the state t18 left: every variation open and solved)"
+  out=$(SHOTS=test-results node tests/browser_variations.cjs 2>&1); rc=$?
+  echo "$out"
+  PASS=$((PASS+$(grep -c '^  PASS' <<<"$out"))); q=$(grep -c '^  FAIL' <<<"$out"); FAIL=$((FAIL+q))
+  [ $q -gt 0 ] && FAILED+=("browser_variations: $q failing")
+  [ $rc -ne 0 ] && [ $q -eq 0 ] && { FAIL=$((FAIL+1)); FAILED+=("browser_variations crashed"); }
+fi
+
 echo; echo "=================================================="
 echo "RESULT: $PASS passed, $FAIL failed, ${#SKIPPED[@]} skipped"
 for s in "${SKIPPED[@]:-}"; do [ -n "$s" ] && echo "  skipped: $s"; done

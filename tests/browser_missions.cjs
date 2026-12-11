@@ -38,6 +38,16 @@ const check = (n, c, d = '') => { c ? (pass++, console.log('  PASS  ' + n)) : (f
   await page.waitForTimeout(11000);   // the page refreshes its overview every 10 s: an opened section must stay open
   check('the section stays open across the periodic refresh', await page.evaluate(() => document.getElementById('nav-practice').open));
 
+  console.log('\n== variations are locked on a fresh game');
+  await page.click('#nav-variations summary');
+  const vnav = await page.locator('#nav-variations').innerText();
+  check('the "Variations (optional)" section lists six variations V01 to V06', (await page.locator('#nav-variations button.lvl').count()) === 6 && /Variation V01/.test(vnav) && /Variation V06/.test(vnav), vnav);
+  check('on a fresh game all six are locked: disabled buttons, each saying which level opens it',
+    (await page.locator('#nav-variations button.lvl[disabled]').count()) === 6 && (await page.locator('#nav-variations button.lvl[disabled]').first().getAttribute('title')) === 'Opens when you finish Level 8.',
+    await page.locator('#nav-variations button.lvl').first().getAttribute('title'));
+  check('the section says that nothing is required', /Each one opens when you finish the levels it practises/.test(vnav));
+  await page.click('#nav-variations summary');
+
   console.log('\n== P00 sandbox');
   await open('Practice P00'); await connected();
   const t0 = await page.locator('#mission-title').innerText();

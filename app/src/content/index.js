@@ -41,12 +41,18 @@ import P05 from './P05.js';
 import P06 from './P06.js';
 import P07 from './P07.js';
 import P08 from './P08.js';
+import V01 from './V01.js';
+import V02 from './V02.js';
+import V03 from './V03.js';
+import V04 from './V04.js';
+import V05 from './V05.js';
+import V06 from './V06.js';
 
 // Only missions that are fully built are registered. Anything else is reported honestly as "not built yet".
 // LEVELS is the official-style ladder (L00..L33). SIDE holds the optional missions: practice exercises (P00..P08),
 // topic variations (V01..V06, milestone C) and the original practical missions (E01..E12 and the capstone, milestone D).
 export const LEVELS = [L00, L01, L02, L03, L04, L05, L06, L07, L08, L09, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19, L20, L21, L22, L23, L24, L25, L26, L27, L28, L29, L30, L31, L32, L33];
-export const SIDE = [P00, P01, P02, P03, P04, P05, P06, P07, P08];
+export const SIDE = [P00, P01, P02, P03, P04, P05, P06, P07, P08, V01, V02, V03, V04, V05, V06];
 export const ALL = [...LEVELS, ...SIDE];
 export const BY_ID = new Map(ALL.map((l) => [l.id, l]));
 export const levelId = (n) => `L${String(n).padStart(2, '0')}`;

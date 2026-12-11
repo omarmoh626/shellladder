@@ -17,7 +17,7 @@ console.log('\nNavigation and detail');
   check('all practice missions are open from the start, without finishing any ladder level',
     st.practice.every((p) => p.state === 'available'), JSON.stringify(st.practice.map((p) => p.state)));
   check('the ladder itself is untouched: only level 0 is open', st.levels.filter((l) => l.state === 'available').map((l) => l.id).join() === 'L00');
-  check('variations list exists (empty until milestone C3 content is built)', Array.isArray(st.variations));
+  check('variations list exists (locked until the levels they practise are finished)', Array.isArray(st.variations));
   for (const id of IDS) {
     const d = (await c.get(`/levels/${id}`)).json;
     const ok = d.id === id && /^Practice P0\d$/.test(d.label) && /Original practice/.test(d.badge) && d.official === undefined;
@@ -31,7 +31,7 @@ console.log('\nNavigation and detail');
   const bad = await c.post('/levels/P09/submit', { flag: 'x' });
   check('an unknown practice id is a 404', bad.status === 404 || bad.status === 409, String(bad.status));
   const v = await c.get('/levels/V01');
-  check('a variation that is not built is not served', v.status === 404 || v.status === 409, String(v.status));
+  check('a variation is not served before its levels are finished', v.status === 403, String(v.status));
 }
 
 // ------------------------------------------------------------------ one terminal per exercise

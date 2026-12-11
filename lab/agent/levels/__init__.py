@@ -8,7 +8,7 @@ import importlib
 
 LADDER = list(range(0, 34))
 PRACTICE = list(range(100, 109))
-VARIATIONS = []
+VARIATIONS = list(range(201, 207))
 IMPLEMENTED = LADDER + PRACTICE + VARIATIONS
 
 

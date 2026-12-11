@@ -58,3 +58,18 @@ Nine small exercises sit in a separate "Practice (optional)" section of the navi
 They use the same tools as the ladder: three hints, a separate solution reveal, a debrief, the paper card, the retry and the record. The codes they ask for are not ladder credentials and are different on every `reset-all`.
 
 Two honest limits. P02's `noisy` is a setuid helper whose purpose is only to print; the code is not hidden from you by cleverness but by file permissions, like in the ladder. P07 does not wait for cron: it teaches reading the schedule; levels 21–23 use the real scheduler.
+
+## Same skill, new data (variations V01–V06)
+
+Six variations repeat a skill from a group of ladder levels, but on data that is generated again each time. They open when you finish the last level of their group, never unlock anything, and never count as a ladder solve. When you have solved one you can press "Give me new data": the files, ports, key and code change, your history of earlier attempts stays in the record, and your hints, solution reveal and wrong-code counter start again for the new data. Doing the same thing three times on three data sets is the point: it shows whether you can choose the right tool, not whether you remember one answer.
+
+| ID | Opens after | Skill (the group of levels it practises) | Real mechanism |
+|----|-------------|------------------------------------------|----------------|
+| V01 | Level 8 | Find the one file that matches an extension, an exact size and an executable flag at once (levels 1–8) | a tree of 44 files with near-misses on each property; `find` with `-name`, `-size`, `-executable` |
+| V02 | Level 12 | Peel layers of base64, gzip, bzip2, xz and tar until text appears (levels 9–12) | a file that is three random layers deep; `file` tells the next step |
+| V03 | Level 16 | Log in with a key to a service on a port you must find, then send a password (levels 13–16) | a real sshd login as `var03t` and a real listener on a port that changes with each data set |
+| V04 | Level 20 | Use a setuid helper to read what your own identity cannot (levels 17–20) | `var04-do`, a setuid program owned by `var04t`; the folder is mode 750 |
+| V05 | Level 23 | Read a cron entry and a script, work out where the job leaves its output (levels 21–23) | a real `cron.d` entry that runs every minute; the output path depends on a phrase in the script |
+| V06 | Level 31 | Find a code in a deleted file of a Git history (levels 24–31) | a clone with seven commits, a draft that was added then removed, and a decoy that is still there |
+
+Honest limits. V05 really waits for cron (up to a minute). V01's exactly-one-match rule is checked when the data is generated, so if your search prints two matches, one of your tests is too loose; add the missing property and count the result with `wc -l`.

@@ -121,6 +121,10 @@ class TermPane {
     return `ws://${location.host}/ws/terminal?${q}`;
   }
   connect() {
+    // A new connection replaces the old one for good: without this, the late close of a socket the lab has just ended
+    // would schedule a second reconnect, and the two sockets would take the shell from each other.
+    clearTimeout(this.timer);
+    if (this.ws) { const old = this.ws; old.onopen = old.onmessage = old.onclose = null; try { old.close(); } catch { /* already closed */ } }
     this.closedByUs = false; this.exited = false;
     this.setStatus('connecting', 'Connecting…', 'warn');
     const ws = new WebSocket(this.url()); this.ws = ws; ws.binaryType = 'arraybuffer';
