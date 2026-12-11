@@ -1,0 +1,374 @@
+ShellLadder acceptance run, 2026-12-11T05:00:59Z
+host: Linux 6.18.44-fc-v1523, docker 29.9.3, compose 5.7.1, project=shellladder-test port=18470
+
+== 0. clean build and start
+  PASS  stack becomes ready (app healthy, lab healthy)
+
+== 1. isolation and configuration (docker inspect, outcome based)
+  PASS  shellladder-test-app-1 is not privileged
+  PASS  shellladder-test-app-1 does not use host networking
+  PASS  shellladder-test-app-1 has no Docker socket mounted
+  PASS  shellladder-test-app-1 drops all capabilities first
+  PASS  shellladder-test-app-1 adds no dangerous capability
+  PASS  shellladder-test-lab-1 is not privileged
+  PASS  shellladder-test-lab-1 does not use host networking
+  PASS  shellladder-test-lab-1 has no Docker socket mounted
+  PASS  shellladder-test-lab-1 drops all capabilities first
+  PASS  shellladder-test-lab-1 adds no dangerous capability
+  PASS  lab has no bind mounts of host folders
+  PASS  app has only the read-only test mount (test overlay) and no other host folder
+  PASS  shipped compose file declares no bind mounts, no privileged, no host network, no socket
+  PASS  lab is only on the internal network
+  PASS  that network is internal (no route out)
+  PASS  lab publishes no ports
+  PASS  app port is published on 127.0.0.1 only
+  PASS  app is NOT reachable on the machine's non-loopback address 192.0.2.2
+  PASS  lab has no internet route (TCP)
+  PASS  lab has no DNS to the outside
+  PASS  lab pids limit 1024
+  PASS  lab memory limit 1 GiB
+  PASS  lab cpu limit 2
+  PASS  app runs as 11900 with a read-only root fs and no-new-privileges
+  PASS  lab does NOT set no-new-privileges (setuid levels need it)
+  PASS  lab root fs is not mounted nosuid
+  PASS  lab NoNewPrivs is 0
+  PASS  setuid helper lives on the image filesystem with mode 4750 rung01:rung00
+  PASS  app container has no docker binary or socket
+  PASS  app container cannot see lab credentials
+  PASS  master key exists only in the app volume, mode 600, owned 11900
+  PASS  control dir is root:11900 750, socket 660, token 640
+  PASS  lab agent and level sources are root-only
+  PASS  learner UIDs are 11000+N and nobody shares 11900
+  PASS  another learner UID cannot read rung00's password file (mode 0400, owner rung00)
+  PASS  another learner UID cannot enter rung00's home (mode 0750)
+  PASS  learner UID cannot read the lab agent token, socket dir or state dir
+  PASS  lab image carries man pages and the teaching tools
+
+== 2. web layer, level 0, terminal, reset and health (real PTY over WebSocket)
+== t01_web_security 
+Host header (DNS rebinding)
+  PASS  GET / with Host "evil.example" is refused
+  PASS  GET / with Host "evil.example:8470" is refused
+  PASS  GET / with Host "localhost" is refused
+  PASS  GET / with Host "10.0.0.5:8470" is refused
+  PASS  GET / with the real Host works
+  PASS  session cookie is HttpOnly
+  PASS  session cookie is SameSite=Strict
+  PASS  CSP forbids inline script and foreign sources
+  PASS  CSP forbids framing
+  PASS  nosniff set
+API session and CSRF
+  PASS  API without cookie is 401
+  PASS  API with forged cookie is 401
+  PASS  API with valid cookie works
+  PASS  POST without Origin is refused
+  PASS  POST from a foreign Origin is refused
+  PASS  POST from "null" Origin is refused
+  PASS  POST with right Origin but form content type is refused
+  PASS  POST with right Origin works (a wrong code is a normal 200 answer)
+  PASS  PUT without Origin is refused
+WebSocket handshake
+  PASS  WS with correct Origin, Host and cookie opens
+  PASS  WS from a foreign Origin is refused
+  PASS  WS with no Origin is refused
+  PASS  WS with foreign Host is refused
+  PASS  WS without cookie is refused
+  PASS  WS for a locked level is refused
+  PASS  WS for a nonexistent level is refused
+  PASS  WS on another path is not served
+No host-command or Docker surface
+  PASS  GET /api/exec does not exist
+  PASS  POST /api/exec does not exist
+  PASS  GET /api/run does not exist
+  PASS  POST /api/run does not exist
+  PASS  GET /api/docker does not exist
+  PASS  POST /api/docker does not exist
+  PASS  GET /api/shell does not exist
+  PASS  POST /api/shell does not exist
+  PASS  GET /api/command does not exist
+  PASS  POST /api/command does not exist
+  PASS  GET /api/containers does not exist
+  PASS  POST /api/containers does not exist
+  PASS  odd level id is rejected
+  PASS  static path traversal does not leak package.json
+  PASS  encoded traversal does not leak /etc/passwd
+Front end has no HTML-injection sinks
+  PASS  app.js does not use innerHTML
+  PASS  app.js does not use outerHTML
+  PASS  app.js does not use insertAdjacentHTML
+  PASS  app.js does not use document.write
+  PASS  app.js does not use eval(
+  PASS  app.js does not use new Function
+  PASS  app.js does not use srcdoc
+  PASS  index.html has no inline script
+Error responses stay generic
+  PASS  malformed JSON is a clean 400
+
+t01_web_security: 51 passed, 0 failed
+== t02_level0 
+Start state
+  PASS  Level 0 is available
+  PASS  only built levels are listed, none pretend to exist
+  PASS  Level 1 is locked
+Hidden until asked
+  PASS  detail carries no solution or debrief
+  PASS  no hint text before it is revealed
+  PASS  solution text is not in the detail payload
+  PASS  debrief is refused before completion
+  PASS  solution refuses without explicit confirm
+  PASS  front end bundle does not contain hints or solution text
+Solve it in a real shell
+  PASS  terminal is a real login as rung00
+  PASS  starts in the home directory
+  PASS  login shell (argv0 starts with a dash)
+  PASS  real error for the wrong case: No such file
+  PASS  real error for running a file name: command not found
+  PASS  cat readme prints a 32 character code
+  PASS  readme is rung01:rung00 mode 0640 as designed
+  PASS  other valid ways to read it also work (less, head ~, redirect, absolute path, tail)
+Submission
+  PASS  wrong code is rejected without shaming
+  PASS  empty submission is a 400
+  PASS  Level 1 still locked after a wrong code
+  PASS  correct code with surrounding whitespace is accepted
+  PASS  the page is told that whitespace was trimmed
+  PASS  resubmitting is fine and not a new completion
+  PASS  Level 0 shows completed
+  PASS  Level 1 is unlocked but honestly reported as not built
+  PASS  opening unbuilt Level 1 says not built (409), not a fake shell
+  PASS  debrief is now available
+Hints reveal one at a time
+  PASS  hint 1, 2, 3 arrive in order
+  PASS  a fourth request gives nothing new
+  PASS  revealed hints persist in the detail view
+  PASS  solution is returned only on explicit request
+  PASS  progress records hints used and solution revealed
+Learner cannot reach trusted material or future credentials
+  PASS  cannot read the next level's password file (denied or not yet created)
+  PASS  cannot read level 5's password file (denied or not yet created)
+  PASS  cannot list the next user's home
+  PASS  cannot list lab agent and level sources
+  PASS  cannot read provisioning manifests
+  PASS  cannot list the control socket directory
+  PASS  cannot read the control token
+  PASS  cannot connect to the control socket
+  PASS  can read its own password file
+  PASS  learner is not in the app group 11900
+  PASS  learner environment carries no secrets
+  PASS  learner has no sudo
+  PASS  master key is not on the lab filesystem
+  PASS  the next code appears only in the readme the level hands out
+  PASS  setuid helper really runs as rung01 (real 11000, effective 11001)
+
+t02_level0: 47 passed, 0 failed
+== t03_terminal 
+Signals and job control
+  PASS  Ctrl+C interrupts a foreground program (exit status 130)
+  PASS  background job is listed by jobs
+  PASS  fg then Ctrl+C removes the job
+  PASS  Ctrl+Z stops a foreground job
+  PASS  SIGPIPE is default: pipeline ends "141 0", no "Broken pipe" error
+Size, completion, history, text
+  PASS  initial size is what the browser asked for
+  PASS  resize reaches the program (stty size 30 100)
+  PASS  small size works too (10 rows)
+  PASS  Tab completion completes readme
+  PASS  Up arrow recalls history
+  PASS  UTF-8 output is intact
+  PASS  UTF-8 input round-trips
+  PASS  several pasted lines all execute
+  PASS  large output (5000 bytes) passes intact
+  PASS  man pages are installed (man ls)
+  PASS  man pages for cat, find, grep, ssh, tar exist
+  PASS  shell help works (help cd)
+Reconnect to a running shell
+  PASS  reattach reports an existing session (created=false)
+  PASS  scrollback is replayed
+  PASS  same shell process and state after reconnect
+  PASS  background process survived the browser disconnect
+  PASS  a second viewer evicts the first one
+  PASS  second viewer gets the same shell
+Shell exit and fresh shell
+  PASS  exit ends the session and tells the page why
+  PASS  next connection starts a brand new shell
+  PASS  it is a different process
+  PASS  Ctrl+D at an empty prompt ends the shell
+
+t03_terminal: 27 passed, 0 failed
+== t04_reset_health 
+Health on an untouched level
+  PASS  verdict is healthy
+  PASS  checks are labelled infrastructure and expected-restriction separately
+  PASS  expected denials are reported as expected, not as errors
+  PASS  setuid runtime check is present and passing
+  PASS  no_new_privs is off
+  PASS  health output reveals no credential
+  PASS  health output reveals no file paths of secrets
+Learner edits, then health
+  PASS  missing readme is reported as a change by the learner, not as a broken lab
+  PASS  infrastructure checks stay OK while only learner state changed
+  PASS  health did not repair anything silently
+  PASS  health did not reveal the code
+Reset
+  PASS  scope names what is recreated, ended and kept
+  PASS  reset without confirmation is refused
+  PASS  a locked level cannot be reset
+  PASS  reset succeeds
+  PASS  the open terminal is told the shell ended because of the reset
+  PASS  a fresh shell starts after reset
+  PASS  readme is back with the intended owner, group and mode
+  PASS  files the learner created in the home are gone
+  PASS  the credential is unchanged by a level reset
+  PASS  /work files survive a level reset
+  PASS  learner background processes were ended
+  PASS  progress, hints and completion survive the reset
+  PASS  health is healthy again
+Reset-all needs confirmation
+  PASS  reset-all without the typed phrase is refused
+  PASS  progress untouched after a refused reset-all
+
+t04_reset_health: 26 passed, 0 failed
+
+== 3. persistence across restarts and rebuilds
+snapshot A: {"code":"ItSjDlMVaSeVxtHZPARXAM2apqzArmIk","levels":[{"id":"L00","number":0,"title":"The first file","official":"0 → 1","kind":"official","state":"completed",
+  PASS  snapshot has the code and Level 0 completed
+shell before app restart: {"created":false,"pid":"284","mark":"still-here"}
+  PASS  app returns after restart
+  PASS  progress and credential identical after an app restart
+  PASS  the learner's running shell survives an app restart (same pid, same variable, created=false)
+  PASS  lab returns after restart
+== t05_infra up
+  PASS  after the lab returns, health becomes healthy by itself
+  PASS  terminal works again
+  PASS  a restart means a new shell, and the page is told so (created=true)
+
+t05_infra_up: 3 passed, 0 failed
+  PASS  progress and credential identical after a lab restart
+  PASS  after a lab restart the old shell is gone (marker variable lost; t05 had already opened the new shell)
+== t05_infra down
+  PASS  health says infrastructure problem, not a puzzle problem
+  PASS  the failing check is the lab control socket, with a hint what to run
+  PASS  expected-restriction checks are not reported when the lab is down
+  PASS  app itself still reports OK
+  PASS  reset reports lab_unavailable (503), not success
+  PASS  state endpoint still works and says the lab is not reachable (within a few seconds)
+  PASS  terminal open fails cleanly while lab is down
+  PASS  progress is still readable while the lab is down
+
+t05_infra_down: 8 passed, 0 failed
+  PASS  lab returns after being stopped
+== t05_infra up
+  PASS  after the lab returns, health becomes healthy by itself
+  PASS  terminal works again
+  PASS  a restart means a new shell, and the page is told so (created=true)
+
+t05_infra_up: 3 passed, 0 failed
+-- rebuild: down (volumes kept) then up --build
+  PASS  stack returns after down + rebuild + up
+  PASS  progress and the credential in the real readme are identical after a rebuild
+  PASS  learner work in /work survives a rebuild
+-- clean shutdown
+  PASS  lab stops within 10 seconds with an open shell and a background process
+  PASS  lab exits with status 0 (agent shut down cleanly, not killed)
+  PASS  lab log shows an orderly shutdown
+  PASS  lab starts again
+
+== 4. reset-all, fresh instance, and secrets not leaking through process listings
+reset-all: {"status":200,"ok":true,"backup":"ladder-pre-reset-all-2026-12-11T05-02-27-024Z.db"}
+  PASS  reset-all with the typed phrase succeeds and names a backup
+  PASS  snoop saw real process data (sanity)
+  PASS  no password or code appeared in any process argv/environ/ps while provisioning and resetting
+  PASS  the new readme code differs from the old one (new instance)
+  PASS  backup file of the progress database exists
+  PASS  old progress is archived, not deleted
+  PASS  progress is fresh again after reset-all
+  PASS  learner files in /work are kept by reset-all
+-- replay: the whole level 0 suite on the fresh instance
+== t02_level0 
+Start state
+  PASS  Level 0 is available
+  PASS  only built levels are listed, none pretend to exist
+  PASS  Level 1 is locked
+Hidden until asked
+  PASS  detail carries no solution or debrief
+  PASS  no hint text before it is revealed
+  PASS  solution text is not in the detail payload
+  PASS  debrief is refused before completion
+  PASS  solution refuses without explicit confirm
+  PASS  front end bundle does not contain hints or solution text
+Solve it in a real shell
+  PASS  terminal is a real login as rung00
+  PASS  starts in the home directory
+  PASS  login shell (argv0 starts with a dash)
+  PASS  real error for the wrong case: No such file
+  PASS  real error for running a file name: command not found
+  PASS  cat readme prints a 32 character code
+  PASS  readme is rung01:rung00 mode 0640 as designed
+  PASS  other valid ways to read it also work (less, head ~, redirect, absolute path, tail)
+Submission
+  PASS  wrong code is rejected without shaming
+  PASS  empty submission is a 400
+  PASS  Level 1 still locked after a wrong code
+  PASS  correct code with surrounding whitespace is accepted
+  PASS  the page is told that whitespace was trimmed
+  PASS  resubmitting is fine and not a new completion
+  PASS  Level 0 shows completed
+  PASS  Level 1 is unlocked but honestly reported as not built
+  PASS  opening unbuilt Level 1 says not built (409), not a fake shell
+  PASS  debrief is now available
+Hints reveal one at a time
+  PASS  hint 1, 2, 3 arrive in order
+  PASS  a fourth request gives nothing new
+  PASS  revealed hints persist in the detail view
+  PASS  solution is returned only on explicit request
+  PASS  progress records hints used and solution revealed
+Learner cannot reach trusted material or future credentials
+  PASS  cannot read the next level's password file (denied or not yet created)
+  PASS  cannot read level 5's password file (denied or not yet created)
+  PASS  cannot list the next user's home
+  PASS  cannot list lab agent and level sources
+  PASS  cannot read provisioning manifests
+  PASS  cannot list the control socket directory
+  PASS  cannot read the control token
+  PASS  cannot connect to the control socket
+  PASS  can read its own password file
+  PASS  learner is not in the app group 11900
+  PASS  learner environment carries no secrets
+  PASS  learner has no sudo
+  PASS  master key is not on the lab filesystem
+  PASS  the next code appears only in the readme the level hands out
+  PASS  setuid helper really runs as rung01 (real 11000, effective 11001)
+
+t02_level0: 47 passed, 0 failed
+
+== 5. real browser
+  PASS  page loads and the terminal connects
+  PASS  mission shows level and honest official mapping
+  PASS  no hint or solution text is on the page before asking
+  PASS  study aids show concepts, commands and docs as separate groups
+  PASS  cat readme in the browser terminal shows the code
+  PASS  terminal is at least 80 columns wide at 1366px
+  PASS  wrong code shows a calm failure message
+  PASS  right code is accepted and the page says it trimmed whitespace
+  PASS  explanation appears after completion
+  PASS  explanations show code styling, not literal backticks
+  PASS  nav shows Level 0 done and Level 1 honestly "not built yet"
+  PASS  first hint reveals alone
+  PASS  health dialog separates infrastructure from expected restrictions
+  PASS  health dialog does not show the code
+  PASS  reset dialog lists what is recreated, ended and kept
+  PASS  height control changes the real terminal rows
+  PASS  text size control works
+  PASS  double-click selects a word and Ctrl+C copies it (no interrupt)
+  PASS  clipboard test field shows spaces and tabs
+  PASS  browser showed Disconnected status and a banner with a reconnect button while the app was down
+  PASS  browser reconnects by itself when the app returns
+  PASS  page says it reattached to the running shell
+  PASS  same shell process and variables after the app restarted
+  PASS  no console errors or CSP violations
+
+browser_smoke: 24 passed, 0 failed
+
+==================================================
+RESULT: 298 passed, 0 failed, 0 skipped
+log: test-results/run-20261211-050059.log
