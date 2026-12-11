@@ -43,8 +43,9 @@ const GOOD_E06 = [
 console.log('\nLocks');
 {
   const st = (await c.get('/state')).json;
+  const mine = (st.extra || []).filter((v) => ['E01', 'E02', 'E04', 'E06'].includes(v.id));   // later batches add their own missions to the same list
   check('four practical missions are listed, all locked on a fresh game, each saying when it opens',
-    st.extra?.length === 4 && st.extra.every((v) => v.state === 'locked' && /Opens when you finish Level \d+/.test(v.unlockNote || '')), JSON.stringify(st.extra));
+    mine.length === 4 && mine.every((v) => v.state === 'locked' && /Opens when you finish Level \d+/.test(v.unlockNote || '')), JSON.stringify(mine));
   const r = await c.get('/levels/E01');
   check('a locked practical mission is refused with the reason', r.status === 403 && /Level 8/.test(r.json?.message || ''), JSON.stringify(r.json));
   const ws = await tryUpgrade({ origin: ORIGIN, cookie: c.cookie, path: '/ws/terminal?level=E01&role=target' });
@@ -406,7 +407,8 @@ const SOLVERS = {
 {
   console.log('\nAcross the four missions');
   const st = (await c.get('/state')).json;
-  check('all four practical missions show completed in the overview', st.extra.every((v) => v.completed === true), JSON.stringify(st.extra.map((v) => [v.id, v.state])));
+  const four = st.extra.filter((v) => ['E01', 'E02', 'E04', 'E06'].includes(v.id));
+  check('all four practical missions show completed in the overview', four.length === 4 && four.every((v) => v.completed === true), JSON.stringify(st.extra.map((v) => [v.id, v.state])));
   const rec = (await c.get('/record')).json.levels.map((l) => l.id);
   check('the record lists them under their own ids', ['E01', 'E02', 'E04', 'E06'].every((id) => rec.includes(id)), rec.join());
   const hint = await c.post('/levels/E04/hint', {});

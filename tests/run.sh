@@ -269,6 +269,10 @@ else
   [ $rc -ne 0 ] && [ $q -eq 0 ] && { FAIL=$((FAIL+1)); FAILED+=("browser_extra crashed"); }
 fi
 
+echo; echo "== 16. practical missions (milestone D, batch 2): E07 log investigation, E08 processes and sockets, E11 access review in Python, E12 file integrity"
+call POST /reset-all '{"confirm":"RESET ALL PROGRESS"}' >/dev/null; sleep 6
+suite t22_extra_batch2
+
 echo; echo "=================================================="
 echo "RESULT: $PASS passed, $FAIL failed, ${#SKIPPED[@]} skipped"
 for s in "${SKIPPED[@]:-}"; do [ -n "$s" ] && echo "  skipped: $s"; done

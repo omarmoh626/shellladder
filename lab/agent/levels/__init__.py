@@ -10,7 +10,7 @@ import importlib
 LADDER = list(range(0, 34))
 PRACTICE = list(range(100, 109))
 VARIATIONS = list(range(201, 207))
-EXTRA = [301, 302, 304, 306]
+EXTRA = [301, 302, 304, 306, 307, 308, 311, 312]
 IMPLEMENTED = LADDER + PRACTICE + VARIATIONS + EXTRA
 
 

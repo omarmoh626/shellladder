@@ -51,12 +51,16 @@ import E01 from './E01.js';
 import E02 from './E02.js';
 import E04 from './E04.js';
 import E06 from './E06.js';
+import E07 from './E07.js';
+import E08 from './E08.js';
+import E11 from './E11.js';
+import E12 from './E12.js';
 
 // Only missions that are fully built are registered. Anything else is reported honestly as "not built yet".
 // LEVELS is the official-style ladder (L00..L33). SIDE holds the optional missions: practice exercises (P00..P08),
 // topic variations (V01..V06, milestone C) and the original practical missions (E01..E12 and the capstone, milestone D).
 export const LEVELS = [L00, L01, L02, L03, L04, L05, L06, L07, L08, L09, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19, L20, L21, L22, L23, L24, L25, L26, L27, L28, L29, L30, L31, L32, L33];
-export const SIDE = [P00, P01, P02, P03, P04, P05, P06, P07, P08, V01, V02, V03, V04, V05, V06, E01, E02, E04, E06];
+export const SIDE = [P00, P01, P02, P03, P04, P05, P06, P07, P08, V01, V02, V03, V04, V05, V06, E01, E02, E04, E06, E07, E08, E11, E12];
 export const ALL = [...LEVELS, ...SIDE];
 export const BY_ID = new Map(ALL.map((l) => [l.id, l]));
 export const levelId = (n) => `L${String(n).padStart(2, '0')}`;
@@ -73,4 +77,4 @@ export const missionNumber = (id) => {
   return null;
 };
 export const missionId = (n) => (n < 100 ? levelId(n) : n < 200 ? `P${pad2(n - 100)}` : n < 300 ? `V${pad2(n - 200)}` : `E${pad2(n - 300)}`);
-export const ROADMAP_NOTE = 'Practical missions E03, E05, E07–E12 and the original capstone are planned for later batches and are not built yet.';
+export const ROADMAP_NOTE = 'Practical missions E03, E05, E09, E10 and the original capstone are planned for later batches and are not built yet.';
