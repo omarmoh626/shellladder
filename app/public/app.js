@@ -198,8 +198,8 @@ function renderNav() {
     }, el('span', { text: `Level ${l.number}  ${l.title}` }), el('span', { class: 'badge', text: state }))));
   }
   if (overview.pendingNext) {
-    ul.append(el('li', {}, el('button', { class: 'lvl', type: 'button', disabled: true, title: 'Unlocked, but not built yet' },
-      el('span', { text: `Level ${Number(overview.pendingNext.id.slice(1))}` }), el('span', { class: 'badge', text: 'unlocked · not built yet' }))));
+    ul.append(el('li', {}, el('button', { class: 'lvl', type: 'button', disabled: true, id: 'no-level-34', title: 'The official chain ends at level 33' },
+      el('span', { text: `Level ${Number(overview.pendingNext.id.slice(1))}` }), el('span', { class: 'badge', text: 'does not exist (the official chain ends at 33)' }))));
   }
   nav.append(ul);
   const side = (title, note, list, id) => {
@@ -224,7 +224,7 @@ function renderNav() {
   side('Practice (optional)', 'Not part of the official levels. Small exercises that prepare you for what comes next. Nothing is required.', overview.practice, 'nav-practice');
   side('Variations (optional)', 'The same skill with different data. Each one opens when you finish the levels it practises.', overview.variations, 'nav-variations');
   side('Practical missions (optional)', 'Original missions, not part of the official levels: real tasks with a checker you run yourself (`mission-check`). Each opens when you finish the levels it builds on.', overview.extra, 'nav-extra');
-  nav.append(el('p', { class: 'note', text: overview.roadmap || '' }));
+  side('Original capstone (34th playable mission)', 'ShellLadder\'s own final mission. It is not an official level and not one of the E-missions. It opens when you finish Level 33.', overview.capstone, 'nav-capstone');
 }
 
 // Optional "pipelines, stage by stage" view of the practice area. The output was produced by really running each stage on the
@@ -457,7 +457,7 @@ async function onSubmit(value) {
     box.append(el('div', { class: `result ${r.correct ? 'ok' : 'bad'}`, text: r.message }));
     if (r.note) box.append(el('div', { class: 'result info', text: r.note }));
     if (r.correct) {
-      if (r.next && !r.next.built) box.append(el('div', { class: 'result info', text: `Level ${Number(r.next.id.slice(1))} is now unlocked, but it is not built yet. It arrives in a later milestone.` }));
+      if (r.next && !r.next.exists) box.append(el('div', { class: 'result info', text: `The official chain ends here: there is no official level ${Number(r.next.id.slice(1))}. ShellLadder's original capstone is now open in the list on the left. It is not an official level.` }));
       current.progress = r.progress;
       $('record-line')?.replaceWith(recordLine(current));     // it said "not solved yet" until now
       if (r.retryCompleted) { await reloadDetail(); flash(r.message, 'ok'); } else renderAfter();

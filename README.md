@@ -4,7 +4,7 @@ A local Linux training lab for learning practical command-line skills, **inspire
 
 You get a browser page with a **real Linux terminal** (a real pseudo-terminal into a real Ubuntu container). Commands act on real files, users, permissions and processes. Nothing is simulated.
 
-> **Project status: Milestone A of five is done.** Level 0 (the recreation of official 0 → 1) is playable end to end. Levels 1–32, the E01–E12 missions and the capstone are **not built yet**. See [`STATUS.md`](STATUS.md) for exactly what is built and what was tested.
+> **Project status (Linux/Docker tested; Windows not run yet).** What is built: the recreation of official levels 0 → 33 (levels 0–32 are puzzles; 33 is the honest ending: the official chain says level 34 does not exist, and so does this game); the learning layer (Guided and Challenge modes, three hints per level, post-solve explanations, practice and bridge exercises, topic variations, paper cards); twelve **original** practical missions E01–E12 (labelled separately); and one **original capstone**, the 34th playable mission (a clinic document-service incident with separate investigation and administrator terminals), which is **not** an official Bandit level. See [`STATUS.md`](STATUS.md) for exactly what was tested, what failed and what was never run (everything on Windows).
 
 ## Windows 10 quick start
 
@@ -67,7 +67,7 @@ More: [`docs/TESTING.md`](docs/TESTING.md), [`docs/TROUBLESHOOTING.md`](docs/TRO
 
 ## Honest limitations (today)
 
-- Only Level 0 exists. Level 1 unlocks after Level 0 and is reported as "not built yet".
-- No Windows run has happened. Docker Desktop's WSL 2 backend (cgroup v2) is untested; limits and setuid behaviour were verified on a Linux Docker engine only.
-- No reviewing/spaced-repetition, Guided/Challenge toggle, variations or paper-card export yet (Milestone C).
-- `sshd` and `cron` are installed in the lab image but not started: no level needs them yet.
+- No Windows run has happened. Docker Desktop's WSL 2 backend (cgroup v2) is untested; limits and setuid behaviour were verified on a Linux Docker engine only. The `.bat` and `.ps1` files are written but unrun.
+- Tests ran in a Linux cloud sandbox with Chromium only; other browsers, offline start and resource stress are untested (see `STATUS.md`).
+- The capstone's logs are synthetic (written when the mission is prepared); only the document service's own access lines and the export job's own lines are live. Its time-based job is checked by the checker running the job's exact command as cron would; the real cron daemon also runs an installed job (tested with a once-a-minute job).
+- Notes are on paper only. The page offers copyable cards, never a notes editor.

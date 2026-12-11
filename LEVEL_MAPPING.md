@@ -50,7 +50,7 @@ Official baseline read: **2026-12-11** (spec said 2026-12-10).
 | 31 → 32 | L31 | bandit32 | official-sparse | batch 4: implemented | The README asks for a push of `key.txt` (one fixed line) to `master`. `.gitignore` ignores `*.txt`, and Git does not know who the user is. A root-owned `pre-receive` hook checks the pushed commit and prints the code as a `remote:` line when the push is right; any other push is refused with a reason. |
 | 32 → 33 | L32 | bandit33 | verified-official | batch 4: implemented | `rung32`'s passwd shell is `/usr/local/bin/uppershell`, a real setuid program (4750, owner rung33, group rung32) that turns each typed line into capitals before running it. `$0` is not changed by that and expands to `sh`, which gives a shell as rung33. |
 | 33 → 34 | L33 | bandit34 | verified-official (ending) | batch 4: implemented | Official page states that level 34 does not exist. Kept: the level is a note page (`kind: ending`), `ENDING.txt` in the home holds a local completion code and says plainly that the capstone is original and not an official level. |
-| (original) | CAP | none | n/a | todo (D) | ORIGINAL capstone. Not an official Bandit level. |
+| (original) | C34 | none (`cap34`, `cap34adm`; lab number 400) | n/a | tested-passed on Linux/Docker (D4: `t25_capstone`, `browser_capstone`) | ORIGINAL capstone, the 34th playable mission. Not an official Bandit level; opens after L33. Official 33 → 34 stays the honest ending: there is no official level 34 (`/levels/L34` answers 404 `no_such_level`). It is not E13 and takes no number from the E series. |
 | (original) | E01–E12 | none | n/a | E01, E02, E04, E06 tested-passed (D1); E07, E08, E11, E12 tested-passed (D2); E09, E10 tested-passed (D3a); E03, E05 tested-passed (D3b, see STATUS.md) | ORIGINAL extension missions, labelled separately from the official chain. |
 
 ## Row detail: 0 → 1 (L00)
@@ -162,7 +162,7 @@ Official baseline read: **2026-12-11** (spec said 2026-12-10).
 - L27–L31 give the learner the workbench account `bench` as client. Each level has a real git account `gitNN` (UID 11100+N, login shell `git-shell`) on the lab's sshd, with a bare repository at `/home/gitNN/repo`. The account's password is the code earned at the previous level (shown on the page, as in L18). The repository is rebuilt at every provisioning from a scratch dir (`gitkit.py`), then cloned to the final path, so the working copies are never left behind.
 - L31's server hook is root-owned and not writable by the git account, so a learner cannot change it. The hook accepts the push only for `master` and the expected file content, and reports the next code in `remote:` lines. This is my design; the official page does not say what the server does.
 - L32: `uppershell` is a setuid program that reads lines, uppercases them and runs the result through `/bin/sh`. `$0` is a shell variable, so uppercasing the name of a command does not touch it.
-- L33 is labelled as the official ending. It writes the honest note to `ENDING.txt`. The original 34th mission is a separate capstone (milestone D) with its own label.
+- L33 is labelled as the official ending. It writes the honest note to `ENDING.txt`. The original 34th playable mission is a separate capstone (C34, milestone D) with its own label and its own accounts; the official chain has no level 34.
 
 **Known differences**
 - Official hosts differ (remote game server, port 2220 for git). Here everything is on the lab's loopback address and port 22.

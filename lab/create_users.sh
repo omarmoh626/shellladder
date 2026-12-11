@@ -1,6 +1,7 @@
 #!/bin/sh
 # Fixed IDs, no password until a level provisions it.
-#   rung00..rung34   learner accounts, UID/GID 11000+N (34 is the original capstone's account)
+#   rung00..rung34   learner accounts, UID/GID 11000+N (rung34 has no mission: the official chain ends at 33 and the capstone has its own
+#                    account, cap34; rung34 exists only because level 33's bookkeeping names a "next account")
 #   bench            neutral client terminal used by levels that need an outside starting point
 #   ladsvc           unprivileged owner of the lab's background services
 #   git27..git31     owners of the Git repositories served over SSH (levels 27-31)
@@ -12,6 +13,10 @@
 #                    after the mission's investigation phase passes; the mission account itself never gets admin access
 #   jml_*            E03's eight fictional people (UID/GID 11620+), groups jml-pharmacy ... jml-facilities (GID 11720+)
 #   sc_*, svc_clinic E05's fictional people (UID/GID 11630+), the service account svc_clinic (11640) and the group sc-helpdesk (11730)
+#   cap34, cap34adm  the ORIGINAL capstone (C34, the 34th playable mission, not an official level): mission account (UID/GID 11434) and its
+#                    SEPARATE administrator account (11484), opened only after the investigation phase passes
+#   cap_*, svc_docexport  the capstone's seven fictional people (UID/GID 11650+), the export job's account (11660), groups cap-referrals,
+#                    cap-results, cap-billing (GID 11740+)
 # 11900 is reserved for the app container; no lab user may share it.
 set -eu
 n=0
@@ -123,3 +128,27 @@ done
 groupadd -g 11640 svc_clinic
 useradd -r -M -d /nonexistent -u 11640 -g 11640 -s /usr/sbin/nologin -c "fictional clinic service account (E05)" svc_clinic
 groupadd -g 11730 sc-helpdesk
+# Capstone C34 (original, not an official level): the mission account, its separate administrator account, seven fictional people,
+# the account the nightly export job runs as, and the three folder groups. The people have no login shell and no password; their home
+# directory is a folder every account can enter, because cron changes into the home directory before it runs a job.
+for pair in cap34:11434 cap34adm:11484; do
+  name=${pair%%:*}
+  id=${pair##*:}
+  groupadd -g "$id" "$name"
+  useradd -m -u "$id" -g "$id" -s /bin/bash -c "ShellLadder capstone" "$name"
+  chmod 750 "/home/$name"
+done
+i=0
+for who in cap_amira cap_boris cap_dalia cap_hana cap_vera cap_wim cap_yara; do
+  id=$((11650 + i))
+  groupadd -g "$id" "$who"
+  useradd -M -d /srv/clinic/cap -u "$id" -g "$id" -s /usr/sbin/nologin -c "fictional clinic staff (capstone)" "$who"
+  i=$((i + 1))
+done
+groupadd -g 11660 svc_docexport
+useradd -M -d /srv/clinic/cap/export -u 11660 -g 11660 -s /usr/sbin/nologin -c "fictional export job account (capstone)" svc_docexport
+i=0
+for folder in referrals results billing; do
+  groupadd -g $((11740 + i)) "cap-$folder"
+  i=$((i + 1))
+done

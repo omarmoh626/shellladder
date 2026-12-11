@@ -1,5 +1,6 @@
 #!/usr/bin/python3 -I
-"""ladm -- the delegated administration tool of the practical missions E03 (joiner/mover/leaver) and E05 (scoped sudo).
+"""ladm -- the delegated administration tool of the practical missions E03 (joiner/mover/leaver) and E05 (scoped sudo), and of the capstone
+(its requests live in ladm_cap.py).
 
 It is the ONLY administrative access those missions give, and it is given to a separate administrator account (ex03adm, ex05adm), never
 to the mission account, and only after the mission's investigation phase has passed (a root-only gate file). Every request is checked
@@ -19,6 +20,7 @@ import time
 
 sys.path.insert(0, "/opt/ladder")
 import missionkit as K  # noqa: E402
+import ladm_cap  # noqa: E402
 
 ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C", "LC_ALL": "C"}
 MAX_STDIN = 8192
@@ -26,6 +28,7 @@ MAX_STDIN = 8192
 POLICY = {
     "ex03adm": {"n": 303, "people": K.JML_PEOPLE, "groups": K.JML_GROUPS, "uids": range(11620, 11628)},
     "ex05adm": {"n": 305, "people": K.SC_PEOPLE},
+    "cap34adm": {"n": K.CAPSTONE, "people": K.CAP_PEOPLE, "groups": K.CAP_GROUPS, "uids": range(0)},
 }
 
 HELP = {
@@ -304,11 +307,13 @@ def main(argv):
     except KeyError:
         die("this tool is not available to your account.")
     if argv and argv[0] == "help":
-        print(HELP[caller])
+        print(ladm_cap.HELP if caller == "cap34adm" else HELP[caller])
         return 0
     if not os.path.exists(K.gate_path(pol["n"], "admin")):
         die("administrator access has not been provided yet. Finish the investigation phase first: run  mission-check investigate  "
             "in the first terminal.")
+    if caller == "cap34adm":
+        return ladm_cap.cap(sys.modules[__name__], argv, pol)
     return (e03 if caller == "ex03adm" else e05)(argv, pol)
 
 

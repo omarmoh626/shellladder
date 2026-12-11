@@ -8,10 +8,10 @@ import { codeIn, readableCopies, verifyMistakes, verifyDocs, content } from './l
 const db = new DatabaseSync('/data/ladder.db');
 db.exec('PRAGMA busy_timeout=3000');
 const epoch = () => Number(db.prepare("SELECT value FROM lab_state WHERE key='epoch'").get().value);
-export const numberOf = (id) => ({ L: 0, P: 100, V: 200, E: 300 }[id[0]] + Number(id.slice(1)));
+export const numberOf = (id) => (id === 'C34' ? 400 : { L: 0, P: 100, V: 200, E: 300 }[id[0]] + Number(id.slice(1)));
 export const instanceOfId = (id) => db.prepare('SELECT instance FROM progress WHERE level_id=?').get(id)?.instance ?? epoch() * 1000;
 export const answerOf = (id) => derive('side-answer', numberOf(id), instanceOfId(id));
-export const accountOf = (id) => ({ P: 'prac', V: 'var', E: 'ex' }[id[0]] + id.slice(1));
+export const accountOf = (id) => (id === 'C34' ? 'cap34' : { P: 'prac', V: 'var', E: 'ex' }[id[0]] + id.slice(1));
 export const sideTerm = (c, id, role = 'target') => openTerm(c, { level: id, role });
 export { codeIn, readableCopies, verifyMistakes, verifyDocs, content, stripAnsi, sleep, check };
 

@@ -107,8 +107,9 @@ export class Game {
     }));
     const last = LEVELS[LEVELS.length - 1];
     const nextId = levelId(last.number + 1);
-    const pendingNext = this.row(last.id)?.completed_at ? { id: nextId, state: 'not-built' } : null;
-    return { levels: out, pendingNext, practice: side(['practice', 'sandbox']), variations: side(['variation']), extra: side(['extra']) };
+    // After level 33 the official chain is over: there is no official level 34 (the official page says so), and ShellLadder says so too.
+    const pendingNext = this.row(last.id)?.completed_at ? { id: nextId, state: 'does-not-exist' } : null;
+    return { levels: out, pendingNext, practice: side(['practice', 'sandbox']), variations: side(['variation']), extra: side(['extra']), capstone: side(['capstone']) };
   }
 
   // ---- actions

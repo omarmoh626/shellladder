@@ -42,7 +42,7 @@ export async function finishLevel(c, n, found) {
 }
 
 /** The terminal prompt, used to see whether a command returned. */
-export const PROMPT = /(rung\d\d|prac\d\d|var\d\d|ex\d\d|bench)@lab:/;
+export const PROMPT = /(rung\d\d|prac\d\d|var\d\d|ex\d\d|cap34(?:adm)?|bench)@lab:/;
 
 /** Run each documented mistake in the real terminal and compare with what the debrief says. */
 export async function verifyMistakes(t, n) {

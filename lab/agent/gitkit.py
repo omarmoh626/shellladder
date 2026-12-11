@@ -88,6 +88,40 @@ def build_repo(account, build):
     return dest
 
 
+def build_worktree_repo(account, name, build):
+    """Create /home/<account>/<name> as an ordinary repository with a checked-out work tree (the capstone: the learner is the owner and
+    works in it with a normal shell). `build(work)` fills a scratch work tree exactly as for build_repo. The scratch clone's own
+    `origin` is removed afterwards, so the copy has no remote and no path that points back into the lab's state directory."""
+    home = f"/home/{account}"
+    dest = f"{home}/{name}"
+    pw = pwd.getpwnam(account)
+    if os.path.islink(dest) or os.path.isfile(dest):
+        os.unlink(dest)
+    elif os.path.isdir(dest):
+        shutil.rmtree(dest)
+    scratch = tempfile.mkdtemp(prefix="git-", dir=L.STATE_DIR)
+    try:
+        wt = os.path.join(scratch, "wt")
+        os.mkdir(wt)
+        work = Work(wt, scratch)
+        build(work)
+        work.git("-c", "protocol.file.allow=always", "clone", "-q", "--no-hardlinks", wt, dest)
+        subprocess.run(["git", "-c", "safe.directory=*", "-C", dest, "remote", "remove", "origin"], env=work.env, check=False,
+                       capture_output=True)
+        head = work.git("rev-parse", "HEAD").strip()
+        cloned = subprocess.run(["git", "-c", "safe.directory=*", "-C", dest, "rev-parse", "HEAD"], env=work.env, check=True,
+                                capture_output=True, text=True).stdout.strip()
+        if head != cloned:
+            raise RuntimeError("the cloned history differs from the scratch history")
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+    for root, dirs, files in os.walk(dest):
+        for entry in dirs + files:
+            os.lchown(os.path.join(root, entry), pw.pw_uid, pw.pw_gid)
+    os.lchown(dest, pw.pw_uid, pw.pw_gid)
+    return dest
+
+
 def set_account_password(account, password):
     """Set the Linux password of a git account (same code as the level's own user; the official page says the same)."""
     subprocess.run(["chpasswd"], input=f"{account}:{password}\n".encode(), check=True,

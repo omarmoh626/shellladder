@@ -281,6 +281,20 @@ echo; echo "== 18. practical missions (milestone D, batch 3b): E03 joiner/mover/
 call POST /reset-all '{"confirm":"RESET ALL PROGRESS"}' >/dev/null; sleep 6
 suite t24_extra_batch3b
 
+echo; echo "== 19. original capstone C34 (milestone D, batch 4): a clinic document-service incident; investigation terminal, separate administrator terminal, real cron, real service, real git"
+call POST /reset-all '{"confirm":"RESET ALL PROGRESS"}' >/dev/null; sleep 6
+suite t25_capstone
+if [ "${SKIP_BROWSER:-0}" = 1 ]; then SKIPPED+=("browser_capstone (SKIP_BROWSER=1)")
+elif ! node -e "require('playwright')" >/dev/null 2>&1; then SKIPPED+=("browser_capstone (playwright not installed here)")
+else
+  echo "== browser_capstone (runs on the state t25 left: the capstone solved, its administrator terminal open)"
+  out=$(SHOTS=test-results node tests/browser_capstone.cjs 2>&1); rc=$?
+  echo "$out"
+  PASS=$((PASS+$(grep -c '^  PASS' <<<"$out"))); q=$(grep -c '^  FAIL' <<<"$out"); FAIL=$((FAIL+q))
+  [ $q -gt 0 ] && FAILED+=("browser_capstone: $q failing")
+  [ $rc -ne 0 ] && [ $q -eq 0 ] && { FAIL=$((FAIL+1)); FAILED+=("browser_capstone crashed"); }
+fi
+
 echo; echo "=================================================="
 echo "RESULT: $PASS passed, $FAIL failed, ${#SKIPPED[@]} skipped"
 for s in "${SKIPPED[@]:-}"; do [ -n "$s" ] && echo "  skipped: $s"; done

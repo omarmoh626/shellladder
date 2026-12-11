@@ -1,6 +1,6 @@
-# ShellLadder original practical missions (E01-E12). Each mission account may run ONLY its own checker as root, and a few
+# ShellLadder original practical missions (E01-E12) and the original capstone (C34, account cap34). Each mission account may run ONLY its own checker as root, and a few
 # read-only-ish commands as the fictional staff accounts (to test what a person would be able to do).
-Defaults:ex03adm,ex05adm,ex01,ex02,ex03,ex04,ex05,ex06,ex07,ex08,ex09,ex10,ex11,ex12 !lecture, secure_path="/usr/sbin:/usr/bin:/sbin:/bin"
+Defaults:cap34,cap34adm,ex03adm,ex05adm,ex01,ex02,ex03,ex04,ex05,ex06,ex07,ex08,ex09,ex10,ex11,ex12 !lecture, secure_path="/usr/sbin:/usr/bin:/sbin:/bin"
 ex01 ALL=(root) NOPASSWD: /opt/ladder/verify_run.py "", /opt/ladder/verify_run.py investigate, /opt/ladder/verify_run.py remediate
 ex02 ALL=(root) NOPASSWD: /opt/ladder/verify_run.py "", /opt/ladder/verify_run.py investigate, /opt/ladder/verify_run.py remediate
 ex03 ALL=(root) NOPASSWD: /opt/ladder/verify_run.py "", /opt/ladder/verify_run.py investigate, /opt/ladder/verify_run.py remediate
@@ -22,3 +22,10 @@ ex05adm ALL=(root) NOPASSWD: /opt/ladder/ladm.py
 # E03: both terminals may act as the eight fictional people to see what each can really do (fixed read/test programs only).
 ex03 ALL=(jml_amira, jml_boris, jml_dalia, jml_emeka, jml_farah, jml_goran, jml_hana, jml_ivo) NOPASSWD: /usr/bin/id, /usr/bin/ls, /usr/bin/cat, /usr/bin/test, /usr/bin/touch, /usr/bin/tee
 ex03adm ALL=(jml_amira, jml_boris, jml_dalia, jml_emeka, jml_farah, jml_goran, jml_hana, jml_ivo) NOPASSWD: /usr/bin/id, /usr/bin/ls, /usr/bin/cat, /usr/bin/test, /usr/bin/touch, /usr/bin/tee
+# Capstone (C34, original): the mission account runs only its own checker; its separate administrator account may run the one validated
+# tool (ladm, requests in ladm_cap.py) and only after the investigation phase passed; both may act as the seven fictional people with
+# fixed read/test programs, to see what each of them can really do.
+cap34 ALL=(root) NOPASSWD: /opt/ladder/verify_run.py "", /opt/ladder/verify_run.py investigate, /opt/ladder/verify_run.py remediate
+cap34adm ALL=(root) NOPASSWD: /opt/ladder/ladm.py
+cap34 ALL=(cap_amira, cap_boris, cap_dalia, cap_hana, cap_vera, cap_wim, cap_yara) NOPASSWD: /usr/bin/id, /usr/bin/ls, /usr/bin/cat, /usr/bin/test, /usr/bin/touch, /usr/bin/tee
+cap34adm ALL=(cap_amira, cap_boris, cap_dalia, cap_hana, cap_vera, cap_wim, cap_yara) NOPASSWD: /usr/bin/id, /usr/bin/ls, /usr/bin/cat, /usr/bin/test, /usr/bin/touch, /usr/bin/tee

@@ -347,8 +347,9 @@ await level(33, async (t) => {
 console.log('\nAfter the ending');
 {
   const st = (await c.get('/state')).json;
-  check('after level 33 the next step is unlocked but honestly "not built" (the original capstone comes later)', st.pendingNext?.id === 'L34' && st.pendingNext.state === 'not-built', JSON.stringify(st.pendingNext));
-  check('opening it says not built (409), not a fake shell', (await c.get('/levels/L34')).status === 409);
+  check('after level 33 the official chain honestly ends: the next step is "does-not-exist" (no level 34, no fake shell)', st.pendingNext?.id === 'L34' && st.pendingNext.state === 'does-not-exist', JSON.stringify(st.pendingNext));
+  const l34 = await c.get('/levels/L34');
+  check('opening level 34 says there is no official level 34 (404 no_such_level), not a shell', l34.status === 404 && l34.json?.error === 'no_such_level' && /no official level 34/i.test(l34.json?.message || ''), `${l34.status} ${JSON.stringify(l34.json)}`);
 }
 
 // ---------------------------------------------------------------- a fresh instance, solved again from scratch

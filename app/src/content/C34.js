@@ -1,0 +1,97 @@
+export default {
+  id: 'C34',
+  number: 400,
+  kind: 'capstone',
+  label: 'Capstone (original)',
+  unlock: { after: 'L33', note: 'Opens when you finish Level 33.' },
+  title: 'The clinic document-service incident',
+  objective:
+    'ShellLadder\'s own final mission. It is the 34th playable mission, but it is NOT an official Bandit level: the official chain ends at level 33. A fictional clinic\'s document service had a bad weekend: staff cannot save letters, the nightly export stopped, a test credential sits in the repository\'s history and appears in the service log from an outside address, and a contractor whose contract ended can still reach letters. Read `~/TICKET.txt`. Phase 1 (this terminal): find the evidence and write `~/incident.txt`, then run `mission-check investigate`. That opens a second terminal with a separate administrator account and one validated tool, `ladm`. Phase 2: restore what is legitimate, remove what is not, revoke the exposed credential. Phase 3: `mission-check` tests the end state with real requests and real logins.',
+  context: {
+    where: 'Terminals: target (investigate and check) and admin (remediate)',
+    host: 'lab',
+    user: 'cap34',
+    start: '/home/cap34',
+    note: 'Original capstone, not an official level. The clinic, people, letters, addresses and logs are invented (the logs are synthetic: written when the mission is prepared; only the service\'s own access lines and the export job\'s own lines are live). The first terminal never receives administrative rights: the second terminal is a separate account (cap34adm) that opens only after the investigation phase passes, and `ladm` can name only this mission\'s seven accounts, three folders, four cron files and the service\'s credential list. Every change it makes has an undo.',
+  },
+  terminals: [
+    { role: 'target', label: 'Terminal A (investigate, check): cap34@lab' },
+    { role: 'admin', label: 'Terminal B (administrator, opens after investigate): cap34adm@lab' },
+  ],
+  commands: ['git', 'grep', 'sha256sum', 'printf', 'curl', 'getent', 'ls', 'cat', 'sudo', 'man', 'ladm', 'mission-check'],
+  concepts: [
+    'Order of an incident: investigate first and change nothing, then fix, then verify, then write it down. Investigation is read-only, so it cannot make things worse; the fix is a separate phase, done with its own account, so the account you investigate with never needs administrative rights.',
+    'Identity versus permission. An account is who someone is to the system; a group, a folder\'s mode bits and a scheduled job are what that account may do or does. A contractor whose contract has ended is an HR fact (`people.csv`); the access they still have is a system fact (`getent group`, `ls -l`, `/etc/cron.d`). Compare the two lists.',
+    'To create a file in a directory you need write AND execute (search) permission on the directory itself; read permission on the files is not enough. Mode `0750` gives a group read and enter only, so its members can read letters but cannot save new ones. Mode `2770` gives the group read, write and enter, nobody else anything, and the `2` (setgid) makes new files inherit the folder\'s group.',
+    'Locking a password (`usermod -L`) stops password logins only. An expiry date in the past (`chage -E 0`) is checked by the login system for every kind of login, and in this lab\'s cron it also stops that account\'s cron jobs (tested here: a job of an expired account did not run, a job of a locked account did). Neither removes the account\'s group memberships or its cron file: those are separate things to remove.',
+    'A file in `/etc/cron.d` is loaded by cron only if its name is letters, digits, underscore and hyphen (a dot makes cron ignore it), it is a regular file owned by root, and it is not writable by group or others (`man 8 cron`). Unlike a personal crontab, each line has a USER field before the command. Cron runs the command with `/bin/sh` and a small environment (`PATH=/usr/bin:/bin` unless the file sets another). A job that is "not running" is often a job cron never loaded.',
+    'Git keeps history. A commit that deletes a file hides it from the current files, not from the repository: `git log -p -S TEXT` and `git show COMMIT:PATH` still print it, and every clone already has it. A secret that was ever committed is exposed and must be revoked or rotated; rewriting history later does not un-expose it.',
+    'A bearer token is its own proof of identity, so the service stores only a hash and logs a short public key id. To match a token to a log line, hash the token exactly as stored, without a trailing newline (`printf %s TOKEN | sha256sum`; `echo` adds a newline and gives a different hash). A service that checks its revocation list on every request refuses a revoked token at once; 401 means "I do not accept this credential", 403 means "I know you, but you may not do this".',
+    'Logs are evidence, not proof of who did something. An address says where a request came from, not which person; a key id says which credential was used, not who held it. Say what the evidence shows and what it cannot show.',
+    'Check the END STATE, not the action. "The leaked credential is refused, and the legitimate ones still work; the contractor is refused, and the staff are not; the job runs" is a test. "I switched it off" is not: it makes the symptom disappear and the clinic stop working. This checker makes real requests and real logins for both kinds of expectation.',
+    'One solved mission is a start, not mastery. These skills stay with you when you use them again, on other systems, with other names.',
+  ],
+  docs: [
+    { label: 'man 8 cron', why: 'which files in /etc/cron.d cron loads, and the environment a job gets' },
+    { label: 'man 5 crontab', why: 'the five time fields and the user field' },
+    { label: 'man git-log', why: '-p, -S and --stat' },
+    { label: 'man gpasswd', why: 'removing a member from a group' },
+    { label: 'man chage', why: '-E and -l' },
+    { label: 'man sha256sum', why: 'hashing a token read from standard input' },
+    { label: 'man curl', why: '-H and -i' },
+  ],
+  hints: [
+    'Start with the people and the folders. Compare `~/people.csv` with `getent group cap-referrals cap-results cap-billing`, and look at `ls -ld /srv/clinic/cap/docs/*`. Who is in a group but should not be? Which folder cannot be used to create files, and what does a group member need on a directory for that?',
+    'Then the jobs and the credential. `ls -l /etc/cron.d`, then `cat` the files: who does each job run as, what does its script copy and where to, and which file name would cron skip (`man 8 cron`)? In the repository, `git log --stat` shows which commits touched which files and `git log -p -- config/dev.env` shows every version of the settings file, token included (more than one token is in there). Test each with `curl` against the service; `git log -S TOKENTEXT --oneline` names the commit that first contained a given token. Hash the live one with `printf %s TOKEN | sha256sum` and match the first 8 characters with the key ids in `docsvc.log`.',
+    'Remediation (second terminal, `ladm help`): take the contractor out of every group they are in, lock the password and expire the account; repair the folder mode that stops staff from saving; remove the job that copies letters and empty the outbox; install a valid export job from one line (`echo \'...\' | ladm cron-install`); revoke ONLY the exposed key. Each step has an inverse, so a slip costs nothing. Then run `mission-check` and read each NOT YET line: it tells you what is still wrong, never the answer.',
+  ],
+  solution: {
+    commands: [
+      'getent group cap-referrals cap-results cap-billing; cat ~/people.csv; ls -ld /srv/clinic/cap/docs/*',
+      'ls -l /etc/cron.d; cat /etc/cron.d/docs-sync /etc/cron.d/clinic-export.cron; cat /usr/local/clinic/cap/sync-referrals.sh',
+      'cd ~/clinic-docs; git log --stat; git log -p -- config/dev.env',
+      'printf %s TOKEN | sha256sum | cut -c1-8; grep -n KEYID /var/log/clinic-docs/docsvc.log',
+      'write ~/incident.txt (contractor, cannot-save, unintended-job, broken-job, commit, leaked-key, source-address); mission-check investigate',
+      '# second terminal (cap34adm):',
+      'ladm gpasswd -d CONTRACTOR cap-referrals; ladm gpasswd -d CONTRACTOR cap-SECOND; ladm usermod -L CONTRACTOR; ladm chage -E 0 CONTRACTOR',
+      'ladm docs-mode referrals 2770',
+      'ladm cron-remove docs-sync; ladm purge-outbox',
+      "echo '30 2 * * * svc_docexport /usr/local/clinic/cap/export-docs.sh' | ladm cron-install",
+      'ladm token-revoke tst-XXXXXXXX',
+      'mission-check',
+    ],
+    text: 'Take the contractor whose contract ended out of every group, lock the account and set an expiry in the past; give the referrals folder back the group\'s write permission (2770); remove the scheduled job that copies letters and empty the outbox; install the export job under a name cron loads (no dot), running as svc_docexport; revoke only the exposed test credential (the key id the service log shows for the token found in the repository history). Leave the other credentials, the current contractor, the staff and the clean-up job alone.',
+  },
+  debrief: {
+    why:
+      'This incident had four separate causes that all looked like one bad weekend: a person whose access outlived their contract (a group, and a scheduled job that kept copying letters out), a folder whose mode no longer let staff save, a legitimate job that cron never loaded because of its file name, and a credential that was deleted from the files but never from history or from the service. The fix is not to switch things off: the checker runs real requests and real logins for the people and credentials that SHOULD work, and for the ones that should not. Investigation kept to read-only tools and a separate administrator account did the changes, so the account you investigate with never held the power to alter anything.',
+    breakdown: [
+      { part: 'git log -p -- config/dev.env', meaning: 'prints every commit that touched that file, with its change. The deleted file is gone from the work tree, not from history, and the token that was swapped for a newer one is still in the commit that swapped it.' },
+      { part: 'printf %s TOKEN | sha256sum', meaning: 'hashes the token without a trailing newline, the way the service stores it. The key id in the log is the label, a hyphen and the first 8 characters of this hash.' },
+      { part: 'ladm gpasswd -d PERSON GROUP', meaning: 'removes one membership; the person must be taken out of every group that grants the access.' },
+      { part: 'ladm usermod -L / ladm chage -E 0', meaning: 'lock the password, and expire the account so that no login method (and no cron job of that account) starts.' },
+      { part: 'ladm docs-mode referrals 2770', meaning: 'group members read, write and enter; others nothing; new files inherit the folder\'s group.' },
+      { part: 'ladm cron-install', meaning: 'writes /etc/cron.d/clinic-export itself from one validated line: a name cron loads, owned by root, running as svc_docexport.' },
+      { part: 'ladm token-revoke KEYID', meaning: 'puts the key id on the service\'s revocation list; the next request with that token gets 401.' },
+    ],
+    mistakes: [
+      { attempt: 'gpasswd -d cap_vera cap-referrals', error: 'Permission denied',
+        meaning: 'Changing a group is an administrator\'s job. The first terminal is deliberately not an administrator; the second terminal (cap34adm) has the one tool for it.' },
+      { attempt: 'ladm help', error: 'password is required',
+        meaning: 'The first terminal may not use ladm at all: only the administrator account may, and only after the investigation phase passed. (The words come from sudo, which refuses a command your account has no rule for.)' },
+      { attempt: 'curl -s -H "Authorization: Bearer changeme" http://127.0.0.1:8134/letters?folder=referrals', error: 'invalid credential',
+        meaning: '`changeme` is the placeholder in the example settings file, not a credential. The live test token is in an older commit of config/dev.env: look at the history, not only at the files that are there now.' },
+    ],
+    alternatives: [
+      '`git log --all --oneline -- config/dev.env` lists the commits that touched the file; `git show COMMIT:config/dev.env` prints that version; `git log -S TOKENTEXT --oneline` finds the commit where a given token first appears (`-S DOCSVC_TOKEN` would not: the variable name is in the file both before and after the token was swapped).',
+      '`git grep DOCSVC_TOKEN $(git rev-list --all)` searches every commit instead of the current files.',
+      'Instead of `ladm docs-mode referrals 2770`, `0770` also lets the group create files; the `2` (setgid) is the habit that keeps a shared folder\'s files in the folder\'s group.',
+    ],
+    realWorld:
+      'Real incident response follows this shape: contain what is exposed, find what the evidence shows, remove access that should not exist, restore what must work, rotate or revoke exposed credentials, then check both directions and write it up. A token found in history is rotated even if nobody can prove it was used. Scheduled jobs and group memberships are classic places for access to outlive the person who needed it; offboarding checklists list them for that reason.',
+    defensive:
+      'Keep secrets out of repositories (a pre-commit secret scan, settings files that are ignored from the start), give test credentials only the scope they need and an expiry, remove people from groups and jobs when contracts end, and review `/etc/cron.d` and group membership regularly. Log key ids, not secrets, so you can tell which credential a line belongs to.',
+    question:
+      'On paper, write the incident summary the clinic\'s manager would want, in your own words: what happened, what evidence showed it (and what the evidence could NOT show), what you changed and in which order, what you checked afterwards in both directions (what should work, what should not), and what you would do next so it cannot happen again.',
+  },
+};

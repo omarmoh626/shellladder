@@ -89,11 +89,11 @@ class V:
 
 def main():
     user = os.environ.get("SUDO_USER", "")
-    m = re.fullmatch(r"ex(\d\d)", user)
-    if not m or os.geteuid() != 0:
+    m = re.fullmatch(r"ex(0[1-9]|1[0-2])", user)
+    if os.geteuid() != 0 or not (m or user == "cap34"):
         print("This command only works from inside a mission terminal.")
         return 2
-    n = 300 + int(m.group(1))
+    n = K.CAPSTONE if user == "cap34" else 300 + int(m.group(1))
     phase = sys.argv[1] if len(sys.argv) > 1 else ""
     if n not in levels.IMPLEMENTED or not os.path.exists(K.truth_path(n)):
         print("This mission is not set up. Use 'Reset this level' in the page.")
@@ -101,7 +101,7 @@ def main():
     mod = levels.load(n)
     v = V(n, user, phase)
     try:
-        title = getattr(mod, "TITLE", f"mission E{int(m.group(1)):02d}")
+        title = getattr(mod, "TITLE", f"mission {user}")
         print(f"ShellLadder checker: {title}" + (f" ({phase} phase)" if phase else ""))
         try:
             mod.verify(v, phase)

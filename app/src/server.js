@@ -11,7 +11,7 @@ import {
 import { openDb } from './db.js';
 import { loadMaster, newSessionValue, validSessionValue } from './secrets.js';
 import { Game } from './game.js';
-import { ALL, BY_ID, ROADMAP_NOTE, isLadder, missionId, missionNumber } from './content/index.js';
+import { ALL, BY_ID, isLadder, missionId, missionNumber } from './content/index.js';
 import DEMOS from './content/demos.js';
 import { call, attach, LabUnavailable } from './labclient.js';
 import { explainError, buildCard, INVESTIGATION_CARD } from './learn.js';
@@ -114,6 +114,10 @@ function levelOr404(req, res) {
   const id = req.params.id;
   const n = missionNumber(id);
   if (n === null) { res.status(404).json({ error: 'unknown_level' }); return null; }
+  if (isLadder(id) && !BY_ID.has(id)) {
+    res.status(404).json({ error: 'no_such_level', message: `There is no official level ${n}: the official chain ends at level 33. ShellLadder's original capstone is a separate mission.` });
+    return null;
+  }
   if (!game.isUnlocked(id)) {
     const note = BY_ID.get(id)?.unlock?.note;
     res.status(403).json({ error: 'locked', message: note || 'Finish the previous level first.' }); return null;
@@ -125,11 +129,12 @@ function levelOr404(req, res) {
 const badgeOf = (c) => {
   if (isLadder(c.id)) return c.official ? `Recreates official ${c.official}` : (c.kind === 'ending' ? 'Official ending' : 'Official ladder');
   return { practice: 'Original practice exercise (optional)', sandbox: 'Original practice area (optional)',
-    variation: 'Original variation: new data each time (optional)', extra: 'Original practical mission (optional)' }[c.kind] || 'Original';
+    variation: 'Original variation: new data each time (optional)', extra: 'Original practical mission (optional)',
+    capstone: 'ORIGINAL capstone, the 34th playable mission. It is not an official Bandit level (optional)' }[c.kind] || 'Original';
 };
 
 api.get('/state', (_req, res) => {
-  res.json({ ...game.overview(), settings: game.settings(), lab: { reachable: lab.reachable, error: lab.error }, roadmap: ROADMAP_NOTE });
+  res.json({ ...game.overview(), settings: game.settings(), lab: { reachable: lab.reachable, error: lab.error } });
 });
 
 api.get('/levels/:id', (req, res) => {
@@ -181,7 +186,7 @@ api.post('/levels/:id/submit', (req, res) => {
       ? (r.retryCompleted ? `Correct. The retry of ${what} is recorded. The explanations are back.` : `Correct. ${what} is complete.`)
       : 'That is not the code for this level. Compare it with the file again. Nothing is lost.',
     note: r.trimmed ? 'I removed spaces or line breaks around what you pasted before checking it. The terminal never changes what you type.' : null,
-    next: r.correct && nextId ? { id: nextId, built: BY_ID.has(nextId) } : null,
+    next: r.correct && nextId ? { id: nextId, built: BY_ID.has(nextId), exists: BY_ID.has(nextId) } : null,
     progress: game.progressView(L.id),
   });
 });

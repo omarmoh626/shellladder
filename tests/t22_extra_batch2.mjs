@@ -570,7 +570,7 @@ const SOLVERS = {
     check(`${id} health check: reports a verdict (${h.json?.verdict}) and reveals no code`, !!h.json?.verdict && !hs.includes(answerOf(id)), hs.slice(0, 300));
   }
   const nums = (await c.get('/state')).json;
-  check('the roadmap note does not claim these missions are still planned', !/E07|E08|E11|E12/.test(nums.roadmap || ''), nums.roadmap || '(no note)');
+  check('the overview carries no roadmap note any more (nothing is announced as planned)', nums.roadmap === undefined, String(nums.roadmap));
 }
 
 finish('t22_extra_batch2');
