@@ -3,13 +3,15 @@
   0-33     ladder levels (levels/lNN.py), recreating the official progression
   100-108  practice exercises P00-P08 (levels/mNNN.py), optional bridges
   201-206  topic variations V01-V06 (levels/mNNN.py), fresh data every time
+  301-312  original practical missions E01-E12 (levels/mNNN.py), each with a verifier run through `mission-check`
 """
 import importlib
 
 LADDER = list(range(0, 34))
 PRACTICE = list(range(100, 109))
 VARIATIONS = list(range(201, 207))
-IMPLEMENTED = LADDER + PRACTICE + VARIATIONS
+EXTRA = [301, 302, 304, 306]
+IMPLEMENTED = LADDER + PRACTICE + VARIATIONS + EXTRA
 
 
 def load(n):

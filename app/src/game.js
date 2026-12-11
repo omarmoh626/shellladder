@@ -108,7 +108,7 @@ export class Game {
     const last = LEVELS[LEVELS.length - 1];
     const nextId = levelId(last.number + 1);
     const pendingNext = this.row(last.id)?.completed_at ? { id: nextId, state: 'not-built' } : null;
-    return { levels: out, pendingNext, practice: side(['practice', 'sandbox']), variations: side(['variation']) };
+    return { levels: out, pendingNext, practice: side(['practice', 'sandbox']), variations: side(['variation']), extra: side(['extra']) };
   }
 
   // ---- actions

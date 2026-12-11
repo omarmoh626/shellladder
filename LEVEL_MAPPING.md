@@ -51,7 +51,7 @@ Official baseline read: **2026-12-11** (spec said 2026-12-10).
 | 32 → 33 | L32 | bandit33 | verified-official | batch 4: implemented | `rung32`'s passwd shell is `/usr/local/bin/uppershell`, a real setuid program (4750, owner rung33, group rung32) that turns each typed line into capitals before running it. `$0` is not changed by that and expands to `sh`, which gives a shell as rung33. |
 | 33 → 34 | L33 | bandit34 | verified-official (ending) | batch 4: implemented | Official page states that level 34 does not exist. Kept: the level is a note page (`kind: ending`), `ENDING.txt` in the home holds a local completion code and says plainly that the capstone is original and not an official level. |
 | (original) | CAP | none | n/a | todo (D) | ORIGINAL capstone. Not an official Bandit level. |
-| (original) | E01–E12 | none | n/a | todo (D) | ORIGINAL extension missions. |
+| (original) | E01–E12 | none | n/a | E01, E02, E04, E06 tested-passed (D1); the rest todo | ORIGINAL extension missions, labelled separately from the official chain. |
 
 ## Row detail: 0 → 1 (L00)
 

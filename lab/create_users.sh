@@ -6,6 +6,8 @@
 #   git27..git31     owners of the Git repositories served over SSH (levels 27-31)
 #   prac00..prac08   optional practice exercises P00-P08, UID/GID 11200+k (prac05t, 11250: the SSH target of P05)
 #   var01..var06     topic variations V01-V06, UID/GID 11300+k (var03t, var04t, var05t: ssh targets used by some)
+#   ex01..ex12       original practical missions E01-E12, UID/GID 11400+k; fictional staff (ph_*, nu_*, hd_*, rec_*, fac_*) UID/GID 11600+
+#                    without a login shell, and the department groups pharmacy, nursing, helpdesk, records, facilities (GID 11700+)
 # 11900 is reserved for the app container; no lab user may share it.
 set -eu
 n=0
@@ -60,4 +62,27 @@ for pair in var03t:11350 var04t:11351 var05t:11352; do
   groupadd -g "$id" "$name"
   useradd -m -u "$id" -g "$id" -s /bin/bash -c "ShellLadder variation ssh target" "$name"
   chmod 750 "/home/$name"
+done
+# Original practical missions (milestone D): not part of the official progression.
+k=1
+while [ "$k" -le 12 ]; do
+  name=$(printf 'ex%02d' "$k")
+  id=$((11400 + k))
+  groupadd -g "$id" "$name"
+  useradd -m -u "$id" -g "$id" -s /bin/bash -c "ShellLadder mission E$k" "$name"
+  chmod 750 "/home/$name"
+  k=$((k + 1))
+done
+# Fictional staff of a fictional clinic. No login shell, no password: only the lab (or a mission's own sudo rule) acts as them.
+i=0
+for who in ph_amira ph_boris nu_dalia nu_emeka hd_farah hd_goran rec_hana fac_ivo; do
+  id=$((11600 + i))
+  groupadd -g "$id" "$who"
+  useradd -M -d /nonexistent -u "$id" -g "$id" -s /usr/sbin/nologin -c "fictional clinic staff" "$who"
+  i=$((i + 1))
+done
+i=0
+for dept in pharmacy nursing helpdesk records facilities; do
+  groupadd -g $((11700 + i)) "$dept"
+  i=$((i + 1))
 done

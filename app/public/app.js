@@ -155,9 +155,11 @@ class TermPane {
       } else if (m.t === 'error') {
         this.exited = true;
         const infra = m.error === 'lab_unavailable';
-        this.setStatus('error', infra ? 'Lab unavailable' : 'Cannot open shell', 'bad');
-        this.banner('bad', infra
+        const locked = /phase_locked/.test(String(m.error) + String(m.message));
+        this.setStatus('error', infra ? 'Lab unavailable' : locked ? 'Not open yet' : 'Cannot open shell', locked ? 'warn' : 'bad');
+        this.banner(locked ? 'info' : 'bad', infra
           ? 'The lab container is not answering. This is an infrastructure problem, not part of the puzzle. Use “Check lab health”, or run: docker compose ps'
+          : locked ? 'This terminal opens after the earlier phase of the mission has been checked. Run mission-check in the first terminal; when that phase passes, try again.'
           : `Could not open the shell: ${m.message || m.error}`, [{ label: 'Try again', run: () => this.connect() }]);
       }
     };
@@ -221,6 +223,7 @@ function renderNav() {
   };
   side('Practice (optional)', 'Not part of the official levels. Small exercises that prepare you for what comes next. Nothing is required.', overview.practice, 'nav-practice');
   side('Variations (optional)', 'The same skill with different data. Each one opens when you finish the levels it practises.', overview.variations, 'nav-variations');
+  side('Practical missions (optional)', 'Original missions, not part of the official levels: real tasks with a checker you run yourself (`mission-check`). Each opens when you finish the levels it builds on.', overview.extra, 'nav-extra');
   nav.append(el('p', { class: 'note', text: overview.roadmap || '' }));
 }
 

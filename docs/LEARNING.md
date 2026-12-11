@@ -74,6 +74,21 @@ Six variations repeat a skill from a group of ladder levels, but on data that is
 
 Honest limits. V05 really waits for cron (up to a minute). V01's exactly-one-match rule is checked when the data is generated, so if your search prints two matches, one of your tests is too loose; add the missing property and count the result with `wc -l`.
 
+## Practical missions (E01, E02, E04, E06 so far)
+
+These are original tasks, labelled `E01`–`E12` and kept apart from the official ladder. Each is a short real job in the lab: you change files, scripts or permissions, then run `mission-check` in the same terminal. The checker says which items are right (`ok`) and which are not (`NOT YET`) and prints a confirmation code only when everything holds; you paste that code into the page like any other. Nothing in the page is judged by command spelling; only what is true afterwards counts. `mission-check` never changes your files.
+
+| ID | Opens after | What you do | What is checked |
+|----|-------------|-------------|-----------------|
+| E01 streams | Level 8 | write `~/out/pipeline.sh INPUT OUTDIR` that keeps the good lines of a feed for one department, sorted, and the reader's complaints apart; run it; describe each stage | outputs on the real feed **and on a feed you have not seen**, input unchanged, one explanation line per stage (a count, not a judgement of your reasoning) |
+| E02 file names | Level 5 | sort an inbox whose names have spaces, a leading dash, `*`, `[ ]`, `$`, `;`: approved ones move, rejected ones are deleted, pending stay, look-alikes untouched | only the end state: names, places, content hashes |
+| E04 ACLs | Level 19 | one of three faults (a mask that cuts an entry, a folder she cannot search, the right access given to the wrong person) keeps a pharmacist from a log; repair the smallest thing | four fictional people tested for real (read, write); nothing opened to everyone; only the two named entries on the file |
+| E06 scripting | Level 23 | repair a backup script: names with spaces, a summary rewritten each run, safe repeats, missing source, wrong argument count, an unreadable file | the checker runs your script on inputs it builds itself, including a file it cannot read |
+
+Prerequisites are introduced inside the mission, not assumed: E04 has a scratch folder (`/srv/clinic/e04w`) where you try `setfacl` and watch an entry fail until the folder can be searched, then take everything back with `setfacl -b`.
+
+Honest limits. The checks are outcome checks, so a different correct approach passes and a right-looking wrong one does not; but a learner can always read how a check is built (the program is on the machine, though not the code it prints), and the mission is for learning, not a proctored test. E01's stage explanations are counted, not understood by the program: compare yours with the debrief. The fictional staff are not real people, there is no AD or Entra, and ACLs here are local Linux ACLs.
+
 ## Pipelines, stage by stage (practice area P00)
 
 P00 has an optional block "Pipelines, stage by stage". Pick a question about the sample data (for example "Which addresses asked most often?") and the page shows one known way to answer it, one stage at a time: the stage that was added, a short explanation of what it does, the pipeline so far, and what it printed.

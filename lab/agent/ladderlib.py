@@ -31,7 +31,9 @@ TEMP_DIRS = ("/tmp", "/var/tmp", "/dev/shm")
 
 
 def user_name(n):
-    """Account of mission number n. 0-34: ladder levels. 100+k: practice P0k. 200+k: variation V0k."""
+    """Account of mission number n. 0-34: ladder levels. 100+k: practice P0k. 200+k: variation V0k. 300+k: mission E0k."""
+    if n >= 300:
+        return f"ex{n - 300:02d}"
     if n >= 200:
         return f"var{n - 200:02d}"
     if n >= 100:

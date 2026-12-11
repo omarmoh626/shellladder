@@ -1,0 +1,17 @@
+# ShellLadder original practical missions (E01-E12). Each mission account may run ONLY its own checker as root, and a few
+# read-only-ish commands as the fictional staff accounts (to test what a person would be able to do).
+Defaults:ex01,ex02,ex03,ex04,ex05,ex06,ex07,ex08,ex09,ex10,ex11,ex12 !lecture, secure_path="/usr/sbin:/usr/bin:/sbin:/bin"
+ex01 ALL=(root) NOPASSWD: /opt/ladder/verify_run.py "", /opt/ladder/verify_run.py investigate, /opt/ladder/verify_run.py remediate
+ex02 ALL=(root) NOPASSWD: /opt/ladder/verify_run.py "", /opt/ladder/verify_run.py investigate, /opt/ladder/verify_run.py remediate
+ex03 ALL=(root) NOPASSWD: /opt/ladder/verify_run.py "", /opt/ladder/verify_run.py investigate, /opt/ladder/verify_run.py remediate
+ex04 ALL=(root) NOPASSWD: /opt/ladder/verify_run.py "", /opt/ladder/verify_run.py investigate, /opt/ladder/verify_run.py remediate
+ex05 ALL=(root) NOPASSWD: /opt/ladder/verify_run.py "", /opt/ladder/verify_run.py investigate, /opt/ladder/verify_run.py remediate
+ex06 ALL=(root) NOPASSWD: /opt/ladder/verify_run.py "", /opt/ladder/verify_run.py investigate, /opt/ladder/verify_run.py remediate
+ex07 ALL=(root) NOPASSWD: /opt/ladder/verify_run.py "", /opt/ladder/verify_run.py investigate, /opt/ladder/verify_run.py remediate
+ex08 ALL=(root) NOPASSWD: /opt/ladder/verify_run.py "", /opt/ladder/verify_run.py investigate, /opt/ladder/verify_run.py remediate
+ex09 ALL=(root) NOPASSWD: /opt/ladder/verify_run.py "", /opt/ladder/verify_run.py investigate, /opt/ladder/verify_run.py remediate
+ex10 ALL=(root) NOPASSWD: /opt/ladder/verify_run.py "", /opt/ladder/verify_run.py investigate, /opt/ladder/verify_run.py remediate
+ex11 ALL=(root) NOPASSWD: /opt/ladder/verify_run.py "", /opt/ladder/verify_run.py investigate, /opt/ladder/verify_run.py remediate
+ex12 ALL=(root) NOPASSWD: /opt/ladder/verify_run.py "", /opt/ladder/verify_run.py investigate, /opt/ladder/verify_run.py remediate
+ex03 ALL=(ph_amira, ph_boris, nu_dalia, nu_emeka, hd_farah, hd_goran, rec_hana, fac_ivo) NOPASSWD: /usr/bin/id, /usr/bin/ls, /usr/bin/cat, /usr/bin/test, /usr/bin/touch, /usr/bin/tee
+ex04 ALL=(ph_amira, ph_boris, nu_dalia, nu_emeka, hd_farah, hd_goran, rec_hana, fac_ivo) NOPASSWD: /usr/bin/id, /usr/bin/ls, /usr/bin/cat, /usr/bin/test, /usr/bin/touch, /usr/bin/tee

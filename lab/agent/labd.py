@@ -407,6 +407,10 @@ async def attach(conn, reader, req):
     if not L.load_manifest(n):
         conn.ctrl({"ok": False, "error": "not_provisioned"})
         return
+    gate = getattr(mod, "GATES", {}).get(role)      # a later phase of a mission opens only after the earlier phase's check passed
+    if gate and not os.path.exists(gate(n) if callable(gate) else gate):
+        conn.ctrl({"ok": False, "error": "phase_locked"})
+        return
     cols = int(req.get("cols", 80))
     rows = int(req.get("rows", 24))
     term = req.get("term", "xterm-256color")

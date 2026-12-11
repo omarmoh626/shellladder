@@ -1,18 +1,18 @@
 # STATUS
 
 States: `todo` · `implemented` · `tested-passed` · `tested-failed` · `blocked`.
-Last updated: 2026-12-11, after **Milestone C3** (variations V01–V06) on top of C2 (practice exercises P00–P08) and C1 (Guided/Challenge presentation, study aids, retry, honest record, error explainer, paper cards, review schedule, DB schema v2). Milestone B is complete (levels 25–33 in batch 4).
+Last updated: 2026-12-11, after **Milestone D batch 1** (practical missions E01, E02, E04, E06) on top of C1–C4 (learning layer, practice exercises, variations, pipelines and backup/restore). Milestone B is complete (levels 25–33 in batch 4).
 
 Where tests ran: Linux 6.18 cloud sandbox (Ubuntu 24.04), Docker Engine 29.9.3 (cgroup v1), Compose v5.7.1, Node 22, Chromium via Playwright. **No Windows machine was available.** Every Windows item is `todo` (unrun).
-Evidence: `docs/evidence/batch4-acceptance-run.log` (full run `tests/run.sh` with batches 1–4: **1237 passed, 2 failed**; the 2 failures are two stale `t12` expectations that still said "level 25 is not built", corrected afterwards; see the batch 4 section), `docs/evidence/batch3-acceptance-run.log` (full run with batches 1–3: 984 passed, 2 failed, both stale `t11` expectations, corrected), `docs/evidence/batch1-acceptance-run.log` (full run, **518 passed, 0 failed**: A closure + batch 1), `docs/evidence/milestone-A-acceptance-run.log` (earlier A-only run, 298 passed), `docs/evidence/preflight-sandbox-linux.txt`.
+Evidence: `docs/evidence/c4-acceptance-run.log` (full run `tests/run.sh` after C4: **2101 passed, 1 failed**; the 1 failure is a test-script fault in `browser_variations`, explained in the D1 section and fixed, not yet re-run in a full run), `docs/evidence/batch4-acceptance-run.log` (full run `tests/run.sh` with batches 1–4: **1237 passed, 2 failed**; the 2 failures are two stale `t12` expectations that still said "level 25 is not built", corrected afterwards; see the batch 4 section), `docs/evidence/batch3-acceptance-run.log` (full run with batches 1–3: 984 passed, 2 failed, both stale `t11` expectations, corrected), `docs/evidence/batch1-acceptance-run.log` (full run, **518 passed, 0 failed**: A closure + batch 1), `docs/evidence/milestone-A-acceptance-run.log` (earlier A-only run, 298 passed), `docs/evidence/preflight-sandbox-linux.txt`.
 
 ## Milestones
 | ID | Name | State |
 |----|------|-------|
 | A | Runtime + thin slice (launcher, 1 real level, validation, persistence, reset, reconnect) | **tested-passed on Linux/Docker**; Windows parts unrun |
 | B | Original progression (levels 1–32 + honest ending L33) | **tested-passed on Linux/Docker**: batches 1 (L01–L08), 2 (L09–L16), 3 (L17–L24) and 4 (L25–L33); Windows parts unrun |
-| C | Learning support (Guided/Challenge, bridges, paper cards, replay, variations, review, backup/restore CLI) | **in progress**: C1 (modes, study aids, retry, record, error explainer, paper cards, review schedule, DB migration) and C2 (practice area + bridge exercises P00–P08) and C3 (topic variations V01–V06) tested-passed on Linux/Docker; C4 (pipeline demo, backup/restore) tested-passed on Linux/Docker, Windows `.bat` files unrun; the full `run.sh` re-run is pending |
-| D | Practical expansion (E01–E12 + capstone) | todo |
+| C | Learning support (Guided/Challenge, bridges, paper cards, replay, variations, review, backup/restore CLI) | **in progress**: C1 (modes, study aids, retry, record, error explainer, paper cards, review schedule, DB migration) and C2 (practice area + bridge exercises P00–P08) and C3 (topic variations V01–V06) tested-passed on Linux/Docker; C4 (pipeline demo, backup/restore) tested-passed on Linux/Docker, Windows `.bat` files unrun; the full `run.sh` after C4 ran: 2101 passed, 1 failed (a browser test-script fault, fixed) |
+| D | Practical expansion (E01–E12 + capstone) | **in progress**: batch 1 (E01, E02, E04, E06: user-level, no admin phase) tested-passed on Linux/Docker; E03, E05, E07–E12 and the capstone todo |
 | E | Final validation (full suite, packaging, Windows/browser smoke) | todo |
 
 ## Levels
@@ -28,7 +28,13 @@ Index N = the level you stand in; its code unlocks N+1. L33 is the official endi
 | L27–L31 | tested-passed | batch 4. Official pages bandit28–bandit32 read 2026-12-11 (all sparse; repository contents are my design). Real git accounts on the real sshd (git-shell), real clones from the workbench, history/branch/tag search, and a root-owned `pre-receive` hook for the push level |
 | L32 | tested-passed | batch 4. Real setuid login shell `uppershell`; `$0` escape |
 | L33 | tested-passed | official ending: page states level 34 does not exist. Shown as an ending note with a local completion code; the next level (the original capstone) is milestone D |
-| E01–E12 | todo | milestone D |
+| E01 streams | tested-passed | D1. `t21_extra_batch1` (see D1 section) |
+| E02 file names | tested-passed | D1 |
+| E03 joiner/mover/leaver | todo | D3 (needs the admin phase) |
+| E04 ACL diagnosis | tested-passed | D1; three faults provisioned at random, each also built by hand and repaired in the test |
+| E05 scoped sudo | todo | D3 |
+| E06 reliable scripting | tested-passed | D1 |
+| E07–E12 | todo | D2 (E07, E08, E11, E12) and D3 (E09, E10) |
 | CAP | todo | original capstone, milestone D |
 
 ## Milestone A closure (done in this session)
@@ -76,7 +82,7 @@ Index N = the level you stand in; its code unlocks N+1. L33 is the official endi
 | Reset operations stay in scope | tested-passed for L00 |
 | Credentials and progress survive restart/rebuild | tested-passed |
 | Fresh variants solvable across seeds | todo (milestone C). Reset-all gives a fresh instance with a different code: tested |
-| Remediation tests | todo (milestone D) |
+| Remediation tests (separate admin phase, `phase_locked` terminal gate) | `implemented`, **untested**: the gate exists in `labd.attach` and the checker, but no mission uses it yet (E03, E05, capstone will); milestone D |
 | Solutions hidden until requested | tested-passed (API payloads and shipped JS contain no hint/solution text) |
 | Background processes, shutdown, reconnect | tested-passed |
 | UI cannot be injected through learner-controlled content | tested-passed by source scan (no HTML sinks) + CSP, plus a browser test that prints HTML in the terminal and pastes it in the clip field |
@@ -166,8 +172,18 @@ Index N = the level you stand in; its code unlocks N+1. L33 is the official endi
 - Defects found by the new tests and fixed: two stage explanations were too short to teach anything (the test insists on a minimum); one test checked the game's health seconds after a restart instead of whether the containers were running.
 - **Unrun:** `backup.bat` and `restore.bat` have not been run on Windows (they use `findstr`, `for /f` with `powershell -NoProfile` for the timestamp, `docker create/cp/start`). Linux and Windows differ in `docker cp` path handling for `%TEMP%`-style paths, which has not been exercised.
 
+## Milestone D, batch 1 (E01, E02, E04, E06): what was built, what testing changed
+- Four original practical missions in a "Practical missions (optional)" section, labelled `E01`… and kept apart from the official ladder. They are tasks, not hidden strings: you change the real system, then run `mission-check` in the same terminal. A root-owned checker (`/opt/ladder/verify_run.py`, reached only through `sudo` rule `ex0N → that one program`) tests the **outcome**, reading everything as the learner's own account, and prints the confirmation code only when every item passes. The code is stored only in a root-only file; it is in no file the learner can read. **No new lab operation was added** (the locked list stays hello, provision, reset, scope, health, attach, kill). Design and limits: `docs/ARCHITECTURE.md` ("Practical missions") and `docs/LEARNING.md`.
+- E01 streams (opens after L08): a pipeline script, run on the real feed **and** on a feed the checker builds; input must be unchanged; stage explanations are only counted (stated in the output and the docs). E02 file names (after L05): ten awkward names plus six look-alikes; end state only. E04 ACLs (after L19): one of three random faults (mask, a folder without traversal, the right access to the wrong person); four fictional people tested for real through a narrow `sudo -u` rule (`id ls cat test touch tee` only); a warm-up folder for `setfacl`. E06 scripting (after L23): a faulty backup script; the checker runs the learner's script on inputs it builds, including an unreadable file.
+- Plumbing: accounts `ex01`–`ex12` and eight fictional staff accounts (`nologin`, no home) with department groups; `levels/m301.py`, `m302.py`, `m304.py`, `m306.py`; `missionkit.py`; `verify_run.py`; `etc/ladder-missions.sudoers` (checked with `visudo -c` at build time); `mission-check`; the page section, a friendly "not open yet" message for a terminal that is phase-gated (that message and the gate are untested until a mission uses them).
+- Run record: `t21_extra_batch1` **224 passed, 0 failed** on the final images (about 40 s): locks, each mission solved through real commands from its own account; near misses refused with no code (E01: filtering the raw feed, `2>&1` into the pipe, a script hard-wired to one file, a changed input, too few explanation lines; E02: moving only the approved ones, deleting pending ones too, editing a kept document; E04: `chmod 777`, an over-broad repair, each of the three faults built by hand and repaired by the smallest change; E06: seven scripts each one rule short); the `sudo` rule is narrow (no shell, no root, no ladder user, `rm` as staff refused); the code is in no readable file; every debrief mistake run for real; four fresh instances replayed (new code each time, old code refused, E04 variants seen: mask/traversal/wrong-person/mask). `browser_extra` **13 passed, 0 failed** (nav section, E04 acting as a person through sudo, E06 reset in the page, repair typed in the page's terminal, checker output, code pasted into the page).
+- Defects found by the new tests and fixed: E01's feed generator never damaged lines of the "fields missing" kind (a missing `continue`), so the feed had fewer than seven bad lines; it now guarantees two damaged lines that still say `PHARMACY` and four decoys with `pharmacy` in an item name of another department, so a filter on the raw feed cannot pass; two near-miss tests that needed a deterministic setup (`sort` of an already-sorted feed changes nothing, so the test now reverses it; shell `cd` leaking between test commands); literal `**mask**` in a concept (the page does not render bold); a content mistake pointing at `sudo -u nologin` (no such account).
+- **Full run after C4** (`docs/evidence/c4-acceptance-run.log`): 2101 passed, 1 failed. The failure was `browser_variations` waiting for a code on screen after `cat`-ing the target file; when the random target file is longer than the terminal, the first line (with the code) scrolls off. That is a test-script fault (the page behaved correctly); the script now prints only the first line, and prints the screen on a timeout. Not yet re-run in a full run.
+- **Not covered / unrun:** the phase gate and the "not open yet" page message (no mission uses a gate yet); Windows; offline start; resource stress; browsers other than Chromium; a full `run.sh` including section 15.
+
 ## Morning summary (kept current; read this first)
-- **Done and tested on Linux/Docker:** Milestone A closure, Milestone B batches 1–4 (L00–L33), Milestone C1 (learning layer), C2 (practice exercises P00–P08) and C3 (variations V01–V06), see above. Latest numbers: `t13_batch4` 245/0, `t12_batch3` 230/0, `t15_learning` 132/0, `t16_migration` 15/0, `t17_bridges` 217/0, `t18_variations` 362/0, `browser_learning` 30/0, `browser_missions` 24/0, `browser_variations` 14/0, `browser_smoke` 36/0. Full `tests/run.sh` with batches 1–4 (before C1): 1237 passed, 2 failed (stale expectations, fixed and re-run: 230/0).
-- **Committed:** see `git log` (one commit per tested batch; C1 is its own commit).
-- **Next:** C4 backup/restore CLI + pipeline demo + a full `tests/run.sh`; then Milestone D (E01–E12 and the original capstone).
-- **Unrun/unknown:** everything Windows; offline start; resource stress; browsers other than Chromium; a full `run.sh` since C1.
+- **Done and tested on Linux/Docker:** Milestone A closure; Milestone B (L00–L33, batches 1–4); Milestone C1–C4 (learning layer, practice exercises P00–P08, variations V01–V06, pipelines stage by stage, backup/restore CLI); Milestone D batch 1 (practical missions E01, E02, E04, E06). Latest numbers: `t21_extra_batch1` 224/0, `browser_extra` 13/0, `t18_variations` 362/0, `t17_bridges` 217/0, `t13_batch4` 245/0, `t12_batch3` 230/0, `t19_demos` 45/0, `t20_backup` 24/0.
+- **Full `tests/run.sh` after C4:** 2101 passed, 1 failed (`browser_variations`: a test-script fault, fixed; see the D1 section). A full run that includes the fix and section 15 (D1) has **not** been run yet unless a line below says so.
+- **Committed:** see `git log` (one commit per tested batch).
+- **Next:** Milestone D batch 2 (E07 authentication-log investigation, E11 access-review Python program, E12 file integrity, E08 process/socket troubleshooting), then batch 3 (E03, E05 with a separate admin phase, E09, E10), then batch 4 (original capstone, labelled original, playable 34th mission), then a full `run.sh`.
+- **Unrun/unknown:** everything Windows (launchers, `.bat` backup/restore); offline start; resource stress; browsers other than Chromium; the phase gate (no mission uses it yet).

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Runs the checker of the mission you are in. It only reports; it never changes anything.
+exec sudo -n /opt/ladder/verify_run.py "$@"

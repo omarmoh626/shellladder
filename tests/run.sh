@@ -255,6 +255,20 @@ PASS=$((PASS+$(grep -c '^  PASS' <<<"$out"))); q=$(grep -c '^  FAIL' <<<"$out");
 [ $rc -ne 0 ] && [ $q -eq 0 ] && { FAIL=$((FAIL+1)); FAILED+=("t20_backup crashed (exit $rc)"); }
 wait_ready || true
 
+echo; echo "== 15. practical missions (milestone D, batch 1): E01 streams, E02 file names, E04 ACLs, E06 scripting; real sudo, ACLs and the root-owned checker"
+call POST /reset-all '{"confirm":"RESET ALL PROGRESS"}' >/dev/null; sleep 4
+suite t21_extra_batch1
+if [ "${SKIP_BROWSER:-0}" = 1 ]; then SKIPPED+=("browser_extra (SKIP_BROWSER=1)")
+elif ! node -e "require('playwright')" >/dev/null 2>&1; then SKIPPED+=("browser_extra (playwright not installed here)")
+else
+  echo "== browser_extra (runs on the state t21 left: the four missions open and solved)"
+  out=$(SHOTS=test-results node tests/browser_extra.cjs 2>&1); rc=$?
+  echo "$out"
+  PASS=$((PASS+$(grep -c '^  PASS' <<<"$out"))); q=$(grep -c '^  FAIL' <<<"$out"); FAIL=$((FAIL+q))
+  [ $q -gt 0 ] && FAILED+=("browser_extra: $q failing")
+  [ $rc -ne 0 ] && [ $q -eq 0 ] && { FAIL=$((FAIL+1)); FAILED+=("browser_extra crashed"); }
+fi
+
 echo; echo "=================================================="
 echo "RESULT: $PASS passed, $FAIL failed, ${#SKIPPED[@]} skipped"
 for s in "${SKIPPED[@]:-}"; do [ -n "$s" ] && echo "  skipped: $s"; done

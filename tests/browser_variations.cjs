@@ -18,7 +18,12 @@ const check = (n, c, d = '') => { c ? (pass++, console.log('  PASS  ' + n)) : (f
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) problems.push(`${m.type()}: ${m.text()}`); });
   page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
   const rows = async () => (await page.locator('.xterm-rows').innerText());
-  const waitRows = (re, ms = 20000) => page.waitForFunction((src) => new RegExp(src).test(document.querySelector('.xterm-rows').innerText), re.source, { timeout: ms });
+  const waitRows = (re, ms = 20000) => page.waitForFunction((src) => new RegExp(src).test(document.querySelector('.xterm-rows').innerText), re.source, { timeout: ms })
+    .catch(async (e) => {   // say what the terminal showed, so a timeout can be told apart from a wrong screen
+      const st = await page.evaluate(() => document.getElementById('term-status')?.textContent).catch(() => '?');
+      console.log(`  (waiting for ${re} failed; terminal status "${st}"; screen:\n${(await page.locator('.xterm-rows').innerText().catch(() => '?')).slice(-600)}\n  )`);
+      throw e;
+    });
   const connected = () => page.waitForFunction(() => document.getElementById('term-status').textContent === 'Connected', null, { timeout: 30000 });
   const open = async (label) => {
     if (!(await page.evaluate(() => document.getElementById('nav-variations').open))) await page.click('#nav-variations summary');
@@ -55,7 +60,7 @@ const check = (n, c, d = '') => { c ? (pass++, console.log('  PASS  ' + n)) : (f
   const q = await rows();
   const ext = (q.match(/extension (\.\w+)/) || [])[1], size = (q.match(/exactly (\d+) bytes/) || [])[1], notExec = /NOT executable/.test(q);
   check('the terminal shows the new question (extension, size and permission)', !!ext && !!size, q);
-  await page.keyboard.type(`clear; cat $(find ~/depot -type f -name "*${ext}" -size ${size}c ${notExec ? '! ' : ''}-executable)\n`);
+  await page.keyboard.type(`clear; head -n 1 $(find ~/depot -type f -name "*${ext}" -size ${size}c ${notExec ? '! ' : ''}-executable)\n`);
   await waitRows(/confirmation code: [A-Za-z0-9]{32}/);
   const code = ((await rows()).match(/confirmation code: ([A-Za-z0-9]{32})/) || [])[1];
   check('a real find in the browser terminal prints exactly one code', !!code && ((await rows()).match(/confirmation code:/g) || []).length === 1);

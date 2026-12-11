@@ -31,6 +31,14 @@ RUN sed -i 's/\r$//' /tmp/create_users.sh && sh /tmp/create_users.sh && rm /tmp/
     && mkdir -p /etc/ladder_pass /etc/ssh/ladder_keys /var/lib/ladder /work /run/ladder /opt/ladder-selftest \
     && chmod 755 /etc/ladder_pass /etc/ssh/ladder_keys /work && chmod 700 /var/lib/ladder
 
+# Mission checkers (milestone D): a mission account may run only its own checker as root (and read-only-ish commands as the
+# fictional staff). The checker lives in /opt/ladder, which learners cannot enter.
+COPY etc/ladder-missions.sudoers /etc/sudoers.d/ladder-missions
+COPY etc/mission-check /usr/local/bin/mission-check
+RUN sed -i 's/\r$//' /etc/sudoers.d/ladder-missions /usr/local/bin/mission-check \
+    && chmod 440 /etc/sudoers.d/ladder-missions && chmod 755 /usr/local/bin/mission-check \
+    && visudo -c -f /etc/sudoers.d/ladder-missions && mkdir -p /srv/clinic && chmod 755 /srv/clinic
+
 # A real OpenSSH server for the levels that need one, and the login shells of levels 25-26 (a pager) and 32 (an uppercase
 # wrapper, installed by that level) as the passwd shells of rung26 and rung32.
 COPY etc/sshd_ladder.conf /etc/ssh/sshd_config.d/10-ladder.conf

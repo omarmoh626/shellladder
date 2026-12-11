@@ -125,7 +125,7 @@ function levelOr404(req, res) {
 const badgeOf = (c) => {
   if (isLadder(c.id)) return c.official ? `Recreates official ${c.official}` : (c.kind === 'ending' ? 'Official ending' : 'Official ladder');
   return { practice: 'Original practice exercise (optional)', sandbox: 'Original practice area (optional)',
-    variation: 'Original variation: new data each time (optional)' }[c.kind] || 'Original';
+    variation: 'Original variation: new data each time (optional)', extra: 'Original practical mission (optional)' }[c.kind] || 'Original';
 };
 
 api.get('/state', (_req, res) => {
