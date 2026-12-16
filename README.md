@@ -1,48 +1,74 @@
+<div align="center">
+
 # ShellLadder
 
-A local Linux training lab for learning practical command-line skills, **inspired by** [OverTheWire Bandit](https://overthewire.org/wargames/bandit/). It is not affiliated with OverTheWire. All wording, credentials and branding here are original.
+**A real Linux lab in your browser, for learning practical command-line, permissions and access-management skills.**
 
-You get a browser page with a **real Linux terminal** (a real pseudo-terminal into a real Ubuntu container). Commands act on real files, users, permissions and processes. Nothing is simulated.
+![License: MIT](https://img.shields.io/badge/license-MIT-blue) ![Requires Docker](https://img.shields.io/badge/requires-Docker-2496ED) ![Tests: 3075 passing (Linux)](https://img.shields.io/badge/tests-3075%20passing%20(Linux)-brightgreen) ![Windows: untested](https://img.shields.io/badge/Windows-untested-orange)
 
-> **Project status (Linux/Docker tested; Windows not run yet).** What is built: the recreation of official levels 0 → 33 (levels 0–32 are puzzles; 33 is the honest ending: the official chain says level 34 does not exist, and so does this game); the learning layer (Guided and Challenge modes, three hints per level, post-solve explanations, practice and bridge exercises, topic variations, paper cards); twelve **original** practical missions E01–E12 (labelled separately); and one **original capstone**, the 34th playable mission (a clinic document-service incident with separate investigation and administrator terminals), which is **not** an official Bandit level. See [`STATUS.md`](STATUS.md) for exactly what was tested, what failed and what was never run (everything on Windows).
+</div>
 
-## Run it on your own machine
+![ShellLadder, Level 0: a real terminal in the page](docs/img/level0.png)
 
-You need **Docker** (Linux containers), about 5 GB of free disk, 4 GB of RAM and internet for the first build. Nothing else: Node, Python and the lab tools are all inside the containers. The page only listens on `127.0.0.1` (your own machine); it is not meant to be exposed to a network.
+## Why this exists
 
-**Get the code:** `git clone <this repository's URL>` (or download the ZIP from GitHub and unpack it), then open a terminal in the folder that contains `docker-compose.yml`.
+I'm a cybersecurity student (Network+/Security+) learning practical Linux and identity and access management, and [OverTheWire Bandit](https://overthewire.org/wargames/bandit/) is the classic way to do it. My login to the real Bandit servers kept getting rejected, so instead of waiting I built my own: same idea, same learning path, but running on **your own machine**, with nothing to log into and nothing to get locked out of.
 
-### Windows 10/11
-1. Install **Docker Desktop** and start it. Wait until it says *Engine running*. Use Linux containers (the default).
-   Requirements and installer: <https://docs.docker.com/desktop/setup/install/windows-install/>
-2. (Optional) run the read-only check: right-click `scripts\preflight.ps1` → *Run with PowerShell*.
-3. Double-click **`scripts\start.bat`**. The first run downloads and builds images (several minutes). Later runs take seconds.
-4. Your browser opens **http://localhost:8470/**. If it does not, open that address yourself.
-5. No `.bat` handy? In a terminal in the project folder: `docker compose up -d --build`, then open the address above.
+ShellLadder is inspired by Bandit and **not affiliated with OverTheWire**. Every word, password and puzzle here is original; no official passwords or walkthrough text were copied.
 
-### macOS, Linux, WSL
-Install Docker (Docker Desktop on macOS; Docker Engine plus the compose plugin on Linux), then in the project folder:
+## What you get
 
-```bash
-bash scripts/preflight.sh   # optional, read-only
-bash scripts/start.sh       # first run builds the images; opens http://localhost:8470/
-bash scripts/stop.sh        # stop (progress kept)
-```
+- **A real Linux terminal in the browser.** A real pseudo-terminal into a real Ubuntu 24.04 container. Commands act on real files, users, permissions, processes, cron, Git and sshd. Nothing is simulated and there are no canned answers.
+- **Levels 0-33.** Levels 0-32 follow the official Bandit transitions (SSH key logins, cron jobs, setuid programs, TLS services, Git hooks, restricted shells...). Level 33 is the honest ending: the official game says there is no level 34, and so does this one.
+- **A learning layer.** Guided and Challenge modes, three hints you reveal one at a time, a separate solution button, a post-solve explanation of every command and common mistake, an "explain this error" helper, retry modes and a review schedule.
+- **Paper notes, on purpose.** There is no notes editor. The page gives you copyable cards to write on paper, because writing by hand helps it stick.
+- **Practice and variations.** Nine bridge exercises and six topic variations that give you new data every time.
+- **Twelve original missions (E01-E12).** Real tasks you fix and the lab checks by outcome: log investigation, ACLs, scripting, DNS/HTTP/TLS, authn vs authz, joiner/mover/leaver, scoped sudo and more.
+- **An original capstone.** A fictional clinic's document service has an incident: a contractor still has access, a nightly job silently never runs, and a test credential is hiding in Git history. You investigate in one terminal, fix it in a separate administrator terminal, then verify. Switching everything off does not pass. It is clearly labelled original, not an official Bandit level.
 
-On a network that inspects TLS (a school or company proxy) the first build can fail at `npm ci`; see `docs/TROUBLESHOOTING.md`.
+![The capstone incident page](docs/img/capstone.png)
 
-| Action | File |
+## What you need first: Docker
+
+ShellLadder runs its Linux lab inside **Docker**, so it never touches your own system. Docker is the only thing you install; everything else (Node, Python, the lab tools) is built inside the containers.
+
+| Your computer | Install this |
 |---|---|
-| Start / open | `scripts\start.bat` |
-| Stop (progress kept) | `scripts\stop.bat` |
-| Restart | `scripts\restart.bat` |
-| Rebuild and recreate containers (progress kept) | `scripts\repair.bat` |
-| Show container state and recent logs | `scripts\status.bat` |
-| Delete **everything** including progress | `scripts\wipe-everything.bat` |
+| Windows 10/11 | [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) (use Linux containers, the default) |
+| macOS | [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) |
+| Linux | [Docker Engine and the Compose plugin](https://docs.docker.com/engine/install/) |
 
-Port busy? Copy `.env.example` to `.env` and change `LADDER_PORT`.
+Also: about 5 GB free disk, 4 GB RAM, and internet for the first build (a few minutes). Podman is not supported or tested.
 
-> **Platform status:** the whole test suite (3075 checks) ran on Linux with Docker Engine. The Windows `.bat`/`.ps1` launchers, Docker Desktop with WSL 2, and the macOS path (`scripts/start.sh`) were written but **have not been run yet**. If a launcher fails, `docker compose up -d --build` is the same thing without the wrapper; please open an issue with the output.
+## Run it
+
+**1. Get the code:** `git clone https://github.com/omarmoh626/shellladder.git` (or use *Code → Download ZIP* and unpack it).
+**2. Start Docker** (Docker Desktop must say *Engine running*).
+**3. Start ShellLadder:**
+
+- **Windows:** double-click **`scripts\start.bat`**
+- **macOS / Linux / WSL:** `bash scripts/start.sh`
+- **Any system, no scripts:** open a terminal in the folder with `docker-compose.yml` and run `docker compose up -d --build`
+
+**4. Open <http://localhost:8470/>** (the script opens it for you). Start with Level 0.
+
+To stop it (your progress is kept): `scripts\stop.bat`, `bash scripts/stop.sh` or `docker compose down`.
+
+| Action (Windows) | File | macOS/Linux |
+|---|---|---|
+| Start / open | `scripts\start.bat` | `scripts/start.sh` |
+| Stop (progress kept) | `scripts\stop.bat` | `scripts/stop.sh` |
+| Restart | `scripts\restart.bat` | `docker compose restart` |
+| Rebuild containers (progress kept) | `scripts\repair.bat` | `docker compose up -d --build` |
+| Container state and recent logs | `scripts\status.bat` | `docker compose ps` |
+| Back up / restore progress | `scripts\backup.bat`, `scripts\restore.bat` | `scripts/backup.sh`, `scripts/restore.sh` |
+| Delete **everything** including progress | `scripts\wipe-everything.bat` | `docker compose down -v` |
+
+Port 8470 busy? Copy `.env.example` to `.env` and change `LADDER_PORT`. Something wrong? See [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md); a read-only check is in `scripts/preflight.ps1` (Windows) and `scripts/preflight.sh`. On a school or company network that inspects TLS, the first build can fail at `npm ci`; the troubleshooting page explains the fix.
+
+> **Honest status:** all 3075 automated checks ran on Linux with Docker Engine ([evidence](docs/evidence/d4-acceptance-run.log)). The Windows launchers, Docker Desktop on WSL 2 and the macOS script are written but **have not been run yet**. If a script fails, `docker compose up -d --build` does the same thing without the wrapper; please open an issue with the output. Details: [`STATUS.md`](STATUS.md).
+
+For a teacher or reviewer: [`docs/FOR_REVIEWERS.md`](docs/FOR_REVIEWERS.md). More: [`docs/TESTING.md`](docs/TESTING.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/LEARNING.md`](docs/LEARNING.md), [`LEVEL_MAPPING.md`](LEVEL_MAPPING.md).
 
 ## Playing
 
